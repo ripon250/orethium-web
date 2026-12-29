@@ -22,7 +22,7 @@ export const guides:M.Guide[] = [
     sections:[
       {
         title:'Check the runtime',
-        text:'Open a terminal in the folder containing server.mjs and package.json. Build 22 starts a native Rust committee with npm start. The wallet and explorer use a separate web Devnet with Rust vote checks. Each network has its own genesis, keys and balances.\nUse Node.js 24.21 or later with ML-DSA-65, SLH-DSA-SHA2-192f, SQLite and the X25519MLKEM768 TLS group.',
+        text:'Open a terminal in the folder containing server.mjs and package.json. Build 23 starts a native Rust committee with npm start. The wallet and explorer use a separate web Devnet with Rust vote checks. Each network has its own genesis, keys and balances.\nUse Node.js 24.21 or later with ML-DSA-65, SLH-DSA-SHA2-192f, SQLite and the X25519MLKEM768 TLS group.',
         lang:'Shell',
         code:`node --version
 node -e "for (const key of ['ml-dsa-65','slh-dsa-sha2-192f']) console.log(require('node:crypto').generateKeyPairSync(key).publicKey.asymmetricKeyType)"
@@ -31,9 +31,9 @@ node -e "console.log(typeof require('node:sqlite').DatabaseSync)"`,
       },
       {
         title:'Install the verified Rust executable',
-        text:'On Windows x64, extract the Build 22 Rust download. Pass the path to oth.exe to the installer below. It checks the release digest before copying the binary. For a trusted local build on any supported platform, build the release target and set OTH_RUST_SHA256 from an independently verified digest.',
+        text:'On Windows x64, extract the Build 23 Rust download. Pass the path to oth.exe to the installer below. It checks the release digest before copying the binary. For a trusted local build on any supported platform, build the release target and set OTH_RUST_SHA256 from an independently verified digest.',
         code:'npm run install:native -- "C:\\path\\to\\oth.exe"', lang:'PowerShell',
-        note:'Keep the binary in rust/target/release. A missing binary or a different digest stops startup. See docs/BUILD-22.md for native node settings.'
+        note:'Keep the binary in rust/target/release. A missing binary or a different digest stops startup. See docs/BUILD-23.md for native node settings.'
       },
       {
         title:'Start the web development network',
@@ -799,11 +799,17 @@ if ($LASTEXITCODE -ne 0) { throw 'History check failed' }`,
         text:'The native validator runs separately from the web preview. Test both committee sizes in a disposable directory. The test sends signed OTH, stops the active proposer, checks that payments halt below quorum and replays each journal.',
         lang:'PowerShell',code:`cargo build --locked --release --manifest-path rust/Cargo.toml --bin oth
 node rust/node-interop.mjs rust/target/release/oth.exe`,
-        note:'Use the Rust cluster command to supervise four or seven local seats from one terminal. Pipe the vault passphrase through standard input. See the Build 22 operator guide for initialization and recovery. Keep the enrollment commitment offline. Never copy a voting identity into two running validators.'
+        note:'Use the Rust cluster command to supervise four or seven local seats from one terminal. Pipe the vault passphrase through standard input. See the Build 23 operator guide for initialization and recovery. Keep the enrollment commitment offline. Never copy a voting identity into two running validators.'
+      },
+      {
+        title:'Open the Rust wallet and pair a worker',
+        text:'Start a private Rust cluster first. Use its trusted genesis hash and local validator RPC port. The native wallet can send OTH, stake, check token balances and sign mining claims. It keeps a separate balance from the application preview.',
+        lang:'PowerShell',code:'oth portal GENESIS_PIN SOURCE_PORT 19890',
+        note:'Visit http://127.0.0.1:19890/ on the same machine. Compare the genesis, save an encrypted backup and start a worker only when ready. Stop ends automatic claims. See docs/POOL-23.md for separate pool settlement.'
       },
       {
         title:'Require agreement before signing',
-        text:'The Build 22 web launcher requires a Rust execution check before each local validator vote. Use a fresh, unpruned Devnet and a verified binary. The Rust worker checks the proposer, both signatures, balances and the proposed state root. An unsupported operation blocks the vote.',
+        text:'The Build 23 web launcher requires a Rust execution check before each local validator vote. Use a fresh, unpruned Devnet and a verified binary. The Rust worker checks the proposer, both signatures, balances and the proposed state root. An unsupported operation blocks the vote.',
         lang:'PowerShell',code:`$bin = Resolve-Path rust/target/release/oth.exe
 $env:OTH_RUST_SHA256 = (Get-FileHash $bin -Algorithm SHA256).Hash.ToLowerInvariant()
 $env:OTH_DATA = Join-Path $PWD 'data-local-native18'
@@ -829,7 +835,7 @@ node tools/native-rpc.mjs $pin 19848 19779
         text:'Download the Rust tools for Windows or build locally. Export a pairing ticket in the mining dashboard and limit access to the file. The wallet keeps its signing keys. Start with two CPU threads. Stop with Ctrl+C and revoke pairing in the wallet.',
         lang:'PowerShell',code:`$pin = Read-Host 'Trusted genesis hash'
 & ./rust/target/release/oth.exe mine ./pair.json $pin 2`,
-        note:'Use proof for offline solo and pool jobs. The GPU commands prepare browser work and verify the result. See docs/BUILD-22.md for the complete workflow.'
+        note:'Use proof for offline solo and pool jobs. The GPU commands prepare browser work and verify the result. See docs/BUILD-23.md for the complete workflow.'
       },
       {
         title:'Reproduce cross-language checks',
