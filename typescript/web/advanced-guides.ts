@@ -97,7 +97,7 @@ export const advancedGuides:M.Guide[]=[
   {slug:'preview-services',group:'Integration',title:'Start all local services',
    intro:'Launch four validators, the full node and a read-only Explorer. Include the optional pool viewer without running a miner.',
    sections:[
-    {title:'Use the preview launcher',text:'Install the verified Build 19 Rust executable first. From the extracted orethium directory, run the command below or open Start-Preview.cmd on Windows. Close any older server using these ports first. The launcher keeps the original ledger directory and displays your local links. Press Ctrl+C once to stop the group.',
+    {title:'Use the preview launcher',text:'Install the verified Build 20 Rust executable first. From the extracted orethium directory, run the command below or open Start-Preview.cmd on Windows. Close any older server using these ports first. The launcher keeps the original ledger directory and displays your local links. Press Ctrl+C once to stop the group.',
      code:"node tools/preview.mjs --pool",lang:'Shell',
      note:'The first pool launch creates an encrypted test operator account in a separate directory. Outside Windows, set OTH_KEY_PASSWORD and OTH_POOL_PASSWORD privately before first use. Keep a separate backup of each vault. Leave off --pool and unset OTH_POOL_DIR to skip the pool.'},
     {title:'Check the three services',text:'Go to Operations for a live comparison of validator height and the verified Explorer tip. The Explorer replays each signed block in another process. An offline reader keeps its last verified view. Its tip may lag while syncing. To add the seven-validator testnet, open another terminal, run npm run preview:testnet and choose Testnet in Network.',

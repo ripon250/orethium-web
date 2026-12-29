@@ -140,6 +140,47 @@ export function readHandoff(input,from,valid,extended) {
       exact(a,[...fields,'id','to']);
       action={type,network,id:id(a.id),to:recipient(a.to)};
       break;
+    case 'shieldAdd':
+    case 'shieldRemove':
+      exact(a,[...fields,'to']);
+      action={type,network,to:recipient(a.to)};
+      break;
+    case 'shieldSend': {
+      exact(a,[...fields,'to','amount','delayMs']);
+      const delayMs=units(a.delayMs,2_592_000_000);
+      if(delayMs<30_000)throw Error('The minimum delay is 30 seconds.');
+      action={type,network,to:recipient(a.to),amount:units(a.amount),delayMs};
+      break;
+    }
+    case 'createEscrow': {
+      exact(a,[...fields,'to','amount','unlockAt','expiresAt']);
+      const unlockAt=units(a.unlockAt,Number.MAX_SAFE_INTEGER),expiresAt=units(a.expiresAt,Number.MAX_SAFE_INTEGER);
+      if(unlockAt>=expiresAt||expiresAt-unlockAt>=31_536_000_000)
+        throw Error('Expiration must be after unlock and within 365 days.');
+      action={type,network,to:recipient(a.to),amount:units(a.amount),unlockAt,expiresAt};
+      break;
+    }
+    case 'lockToken':
+      exact(a,[...fields,'symbol','amount','unlockAt']);
+      action={type,network,symbol:symbol(a.symbol),amount:units(a.amount),unlockAt:units(a.unlockAt,Number.MAX_SAFE_INTEGER)};
+      break;
+    case 'vote':
+    case 'voteChange':
+      exact(a,[...fields,'id','yes']);
+      if(typeof a.yes!=='boolean')throw Error('Choose yes or no.');
+      action={type,network,id:id(a.id),yes:a.yes};
+      break;
+    case 'claimEscrow':
+    case 'refundEscrow':
+    case 'claimStream':
+    case 'refundMilestone':
+    case 'cancelOrder':
+    case 'revoke':
+    case 'revokeSponsor':
+    case 'shieldCancel':
+    case 'shieldVeto':
+    case 'shieldRetire':
+    case 'revokeFile':
     case 'cancelPayment':
       exact(a,[...fields,'id']);
       action={type,network,id:id(a.id)};
@@ -151,3 +192,59 @@ export function readHandoff(input,from,valid,extended) {
   return order;
 }
 
+
+// The form and both review surfaces share this list. Verification above is
+// independent of the controls and applies equally to imported requests.
+export const handoffFields={
+  stake:['validator','amount'],unstake:['validator','amount'],claimRewards:[],
+  sendToken:['symbol','to','amount'],lockToken:['symbol','amount','unlockAt'],unlockToken:['symbol','id'],
+  revokeToken:['symbol','spender','expected'],transferNft:['id','to'],cancelOrder:['id'],
+  createEscrow:['to','amount','unlockAt','expiresAt'],claimEscrow:['id'],refundEscrow:['id'],
+  claimStream:['id'],refundMilestone:['id'],cancelPayment:['id'],
+  vote:['id','yes'],voteChange:['id','yes'],revoke:['id'],revokeSponsor:['id'],revokeFile:['id'],
+  cancelRotation:[],cancelRecovery:[],shieldAdd:['to'],shieldRemove:['to'],shieldSend:['to','amount','delayMs'],
+  shieldCancel:['id'],shieldVeto:['id'],shieldRetire:['id']
+};
+
+export function isHandoffOption(type) {
+  return Object.hasOwn(handoffFields,type);
+}
+export function handoffInput(data,network,toUnits) {
+  const type=data.offlineAction;
+  if(!isHandoffOption(type))throw Error('Choose a supported offline action.');
+  const action={type,network};
+  for(const key of handoffFields[type]){
+    const value=data[key]?.trim();
+    if(!value)throw Error('Complete all action fields.');
+    if(key==='amount')action[key]=toUnits(value);
+    else if(key==='yes'){
+      if(value!=='yes'&&value!=='no')throw Error('Choose yes or no.');
+      action.yes=value==='yes';
+    }else if(key==='validator'||key==='expected'||key==='unlockAt'||key==='expiresAt'||key==='delayMs'){
+      if(!/^[1-9][0-9]{0,15}$/.test(value)||!Number.isSafeInteger(Number(value)))
+        throw Error('Use a positive whole number for '+key+'.');
+      action[key]=Number(value);
+    }else action[key]=value;
+  }
+  return action;
+}
+
+function utc(ms) {
+  // Preserve exact integers even beyond the JavaScript Date range.
+  const date=new Date(ms);
+  return ms+' ms UTC'+(Number.isFinite(date.getTime())?' · '+date.toISOString():'');
+}
+export function handoffDetails(action) {
+  const rows=[];
+  if('symbol' in action)rows.push(['Issued token',action.symbol]);
+  if('to' in action)rows.push([action.type==='shieldAdd'||action.type==='shieldRemove'?'Trusted contact':'Recipient',action.to]);
+  if('validator' in action)rows.push(['Validator',String(action.validator)]);
+  if('spender' in action)rows.push(['Spender',action.spender],['Allowance revision',String(action.expected)]);
+  if('id' in action)rows.push(['Transaction ID',action.id]);
+  if('yes' in action)rows.push(['Vote',action.yes?'Yes':'No']);
+  if('delayMs' in action)rows.push(['Cancellation window',action.delayMs+' ms · '+action.delayMs/1000+' s']);
+  if('unlockAt' in action)rows.push(['Unlock at',utc(action.unlockAt)]);
+  if('expiresAt' in action)rows.push(['Expires at',utc(action.expiresAt)]);
+  if('memo' in action)rows.push(['Public memo',action.memo||'No memo']);
+  return rows;
+}

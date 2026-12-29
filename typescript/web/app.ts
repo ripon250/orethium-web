@@ -1,5 +1,6 @@
 import type * as M from './models.js';
-import { readHandoff } from './portable.js';
+import type { Handoff } from './portable.js';
+import { readHandoff, handoffFields, isHandoffOption, handoffInput, handoffDetails } from './portable.js';
 import { isPilot,networkPicker,devnetHistory,pilotView,mountPilot,leavePilot,pilotSearch } from './pilot.js';
 import { landingNetwork,updateLandingNetwork } from './landing-network.js';
 import { isField, textFields, upload } from './dom.js';
@@ -612,7 +613,7 @@ function home() {
   const tip = requireState().blocks.at(-1)!;
   const onlineStatus = quorumReady();
   return `<section class="hero">${atmosphere(true)}<div class="heroText">
- <div class="overline">${badge(onlineStatus ? 'Online' : 'Offline', onlineStatus)}<i></i> Local devnet · v0.11.0 · Build 19</div>
+ <div class="overline">${badge(onlineStatus ? 'Online' : 'Offline', onlineStatus)}<i></i> Local devnet · v0.11.0 · Build 20</div>
  <h1>Orethium<br><span>Layer one.</span></h1>
  <p>Mine OTH, create tokens and send payments<br class="large"> with post-quantum signatures.</p>
  <div class="actions"><a class="btn primary" href="/wallet">${icon('wallet', 17)}Open wallet</a><a class="btn" href="/explorer">${icon('scan', 17)}Explorer</a><a class="btn" href="/faucet">${icon('droplet', 17)}Faucet</a></div>
@@ -1356,17 +1357,51 @@ function downloadJson(name: string, value: unknown) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(href), 15000);
 }
-let signedHandoff: M.Tx|null, requestHandoff: import('./portable.js').Handoff;
+let signedHandoff: M.Tx|null, requestHandoff: Handoff;
+function offlineControls(type:string) {
+  if(!isHandoffOption(type))return '';
+  return handoffFields[type].map(key=>{
+    switch(key){
+      case 'validator':return field(key,'Validator number','1–7','text','inputmode="numeric" maxlength="1"');
+      case 'amount':return amt(type==='sendToken'||type==='lockToken'?'Token amount · up to 6 decimals':'Amount in OTH');
+      case 'to':return to(key,type==='shieldAdd'||type==='shieldRemove'?'Trusted contact':'Recipient address');
+      case 'spender':return to(key,'Approved spender');
+      case 'id':return field(key,'Original transaction ID','64 uppercase hexadecimal characters','text','spellcheck="false" maxlength="64"');
+      case 'symbol':return field(key,'Issued token symbol','ORE','text','spellcheck="false" maxlength="12"');
+      case 'yes':return select(key,'Vote',[['','Choose your vote'],['yes','Yes'],['no','No']]);
+      case 'expected':return field(key,'Current allowance revision','1','text','inputmode="numeric" maxlength="16"');
+      case 'delayMs':return field(key,'Cancellation window · milliseconds','30000 to 2592000000','text','inputmode="numeric" maxlength="10"');
+      case 'unlockAt':return field(key,'Unlock time · Unix milliseconds UTC','Use a future timestamp','text','inputmode="numeric" maxlength="16"');
+      case 'expiresAt':return field(key,'Expiry · Unix milliseconds UTC','After unlock, within 365 days','text','inputmode="numeric" maxlength="16"');
+    }
+  }).join('');
+}
+function offlineBuilder() {
+  const options=Object.keys(handoffFields).map(key=>[key,pretty(key)]);
+  return panel('shield-check','Hybrid 04 actions',form('prepareAction',to('from','Sender address')+
+    select('offlineAction','Action',options,'stake')+
+    '<div class="stack" data-action-fields>'+offlineControls('stake')+'</div>',
+    'Create action request','Check public IDs against your own node. The offline wallet cannot check balances, deadlines or ownership.'));
+}
+function offlineReview(order:Handoff) {
+  const {action}=order;
+  return kv('Action',pretty(action.type))+kv('Sender',copied(order.from,0))+kv('Chain ID',literal(order.chainId))+
+    kv('Network ID',copied(action.network,0))+kv('Nonce',order.nonce)+
+    ('amount' in action?kv('Amount',money(action.amount)+' '+('symbol' in action?esc(action.symbol)+' · '+action.amount+' atomic units':'OTH')):'')+
+    (action.type==='multiTransfer'?payoutDetails(action.payments,{kv,money,copied}):'')+
+    handoffDetails(action).map(([label,value])=>kv(label,/^(OTH[A-Za-z2-7]{58}|[0-9A-F]{64})$/.test(value)?copied(value,0):literal(value))).join('');
+}
 function handoff() {
   return (
     head(
       'Offline signing',
       'Wallet handoff',
-      'Prepare an unsigned transfer here. Use the extension or mobile wallet to review and sign offline. Bring back only the signed transaction.',
+      'Prepare an unsigned action here. Use the extension or mobile wallet to review and sign offline. Bring back only the signed transaction.',
     ) +
     `<div class="notice">${icon('shield-check', 19)}<span>Network ID</span>${copied(requireState().network, 0)}</div><div class="split"><div class="stack">${panel('file-text', '01 · Build a request', form('prepare', to('from', 'Sender address') + to() + amt() + `<label>Optional memo<input name="memo" maxlength="120"></label>`, 'Create unsigned request', 'The builder reads the next nonce from the current account. No wallet secret is required.'))}${panel('layers-3','Batch request',form('prepareBatch',to('from','Sender address')+'<label>Up to 64 recipients<textarea name="recipients" required rows="4" placeholder="OTH… 1.25"></textarea></label><label>Optional memo<input name="memo" maxlength="120"></label>','Create batch request','One address and OTH amount per line. Hybrid 04 wallets only.'))}</div>
  <div class="stack">${panel('fingerprint', '02 · Return the signed file', form('offline', fileField('packet', 'Signed JSON file', false) + `<label>Or paste signed JSON<textarea name="signed" spellcheck="false" rows="5" placeholder="OTH-SIGNED-1"></textarea></label>`, 'Verify and simulate', 'Never paste a seed, password, vault backup or private key. Use a supported signed action. Batch payments require Hybrid 04.'))}
- ${panel('wallet', 'Wallet clients', `<p>Use the offline wallet built for the browser extension, Android or iOS. Compare the complete destination, network ID and amount on both devices.</p>${a('/developers/wallet-clients', 'Installation and handoff', 'arrow-up-right', 'textlink')}`)}</div></div>`
+ ${offlineBuilder()}
+ ${panel('wallet', 'Wallet clients', `<p>Use the offline wallet built for the browser extension, Android or iOS. Compare all fields, the network ID and the sender on both devices.</p>${a('/developers/wallet-clients', 'Installation and handoff', 'arrow-up-right', 'textlink')}`)}</div></div>`
   );
 }
 function contractCheck(c: M.Program) {
@@ -1374,26 +1409,23 @@ function contractCheck(c: M.Program) {
 }
 async function extraForm(op: string, d: M.Fields, f: HTMLFormElement) {
   switch (op) {
+    case 'prepareAction':
     case 'prepareBatch':
     case 'prepare': {
       const from = d.from.trim(), network=requireState().network;
       if (!validAddress(from)) throw Error('Use a valid sender address.');
-      const action=op==='prepareBatch'
+      const action=op==='prepareAction'?handoffInput(d,network,units):op==='prepareBatch'
         ? {type:'multiTransfer',network,memo:d.memo.trim(),payments:parsePayouts({...d,delivery:'multi'},units,from).payments}
         : {type:'transfer',network,memo:d.memo.trim(),to:d.to.trim(),amount:units(d.amount)};
       const next = await rpc('account/' + from);
       if (!f.isConnected) return;
       const current=textFields(f);
-      if (network!==requireState().network||['from','to','amount','memo','recipients'].some(key=>current[key]!==d[key]))
-        throw Error('Transfer changed. Build the request again.');
+      if (network!==requireState().network||Object.keys(current).length!==Object.keys(d).length||Object.keys(d).some(key=>current[key]!==d[key]))
+        throw Error('Action changed. Build the request again.');
       requestHandoff = readHandoff({format:'OTH-REQUEST-1',chainId:requireState().chainId,from,nonce:next.nonce+1,action},from,validAddress,true);
-      const reviewed=requestHandoff.action;
       popup(
-        'Unsigned transfer',
-        kv('Sender', copied(from, 0)) +
-          kv('Next nonce', requestHandoff.nonce) +
-          (reviewed.type==='transfer'?kv('Recipient',copied(reviewed.to,0))+kv('Amount',money(reviewed.amount)+' OTH'):
-            reviewed.type==='multiTransfer'?payoutDetails(reviewed.payments,{kv,money,copied}):'') +
+        'Unsigned action',
+        offlineReview(requestHandoff) +
           `<div class="example"><div>Request${btn('copycode', 'Copy', 'copy', 'textlink')}</div><pre><code>${esc(JSON.stringify(requestHandoff))}</code></pre></div>` +
           btn('downloadRequest', 'Download request', 'download', 'btn primary'),
       );
@@ -1402,20 +1434,20 @@ async function extraForm(op: string, d: M.Fields, f: HTMLFormElement) {
     case 'offline': {
       signedHandoff = null;
       const packetFile=upload(f,'packet');
-      if (packetFile && d.signed.trim()) throw Error('Use one signed transfer. Remove the file or clear the pasted text.');
-      if (packetFile && !packetFile.size) throw Error('Choose a non-empty signed transfer file.');
+      if (packetFile && d.signed.trim()) throw Error('Use one signed action. Remove the file or clear the pasted text.');
+      if (packetFile && !packetFile.size) throw Error('Choose a non-empty signed action file.');
       const unchanged=()=>{
         if(!f.isConnected)return false;
         if(upload(f,'packet')!==packetFile || textFields(f).signed!==d.signed)
-          throw Error('Transfer changed. Verify the current transfer again.');
+          throw Error('Action changed. Verify the current action again.');
         return true;
       };
-      if (packetFile?.size > 65536 || d.signed.length > 65536) throw Error('Unexpected transfer size.');
+      if (packetFile?.size > 65536 || d.signed.length > 65536) throw Error('Unexpected signed action size.');
       let packet;
       try {
         packet = JSON.parse(packetFile?.size ? await packetFile.text() : d.signed);
       } catch {
-        throw Error('Choose a signed transfer or paste valid JSON.');
+        throw Error('Choose a signed action or paste valid JSON.');
       }
       if (!unchanged()) return;
       const tx = packet?.txs?.[0];
@@ -1428,19 +1460,17 @@ async function extraForm(op: string, d: M.Fields, f: HTMLFormElement) {
         tx.chainId !== requireState().chainId ||
         Object.keys(tx).sort().join(',') !== 'action,chainId,from,id,nonce,publicKey,signature'
       )
-        throw Error('Choose one signed transfer for this network.');
-      readHandoff({format:'OTH-REQUEST-1',chainId:tx.chainId,from:tx.from,nonce:tx.nonce,action:tx.action},
+        throw Error('Choose one signed action for this network.');
+      const order=readHandoff({format:'OTH-REQUEST-1',chainId:tx.chainId,from:tx.from,nonce:tx.nonce,action:tx.action},
         tx.from,validAddress,atob(tx.publicKey).charCodeAt(0)===4);
       const check = await rpc('simulate', { txs: [tx] });
       if (!unchanged()) return;
       signedHandoff = tx;
       popup(
-        'Verified transfer',
-        kv('From', copied(tx.from, 0)) +
-          actionDetails(tx.action) +
+        'Verified action',
+        offlineReview(order) +
           kv('Next balance', money(check.available) + ' OTH') +
-          kv('Nonce', tx.nonce) +
-          btn('submitPacket', 'Submit signed transfer', 'send', 'btn primary'),
+          btn('submitPacket', 'Submit signed action', 'send', 'btn primary'),
       );
       return;
     }
@@ -3056,7 +3086,7 @@ async function action(b: HTMLElement) {
 async function submitForm(f: HTMLFormElement) {
   const op = f.dataset.op!,
     d = textFields(f);
-  if (['offline', 'prepare', 'prepareBatch', 'merchant', 'checkout', 'verifyWasm', 'launch'].includes(op))
+  if (['offline', 'prepare', 'prepareBatch', 'prepareAction', 'merchant', 'checkout', 'verifyWasm', 'launch'].includes(op))
     return extraForm(op, d, f);
   if (op === 'read') {
     if (!['status','testnet/status','testnet/providers','network','assets','portfolio/'+requireState().treasury,'tokens?sort=new','tokens?sort=popular','publications','openapi.json', 'block/' + requireState().height, 'account/' + requireState().treasury].includes(d.endpoint))
@@ -3296,6 +3326,10 @@ document.addEventListener('change', (e) => {
       controlling=choice===active?'':choice;
     }
     render();
+  }
+  if (name==='offlineAction' && e.target instanceof HTMLSelectElement) {
+    const fields=e.target.closest('form[data-op="prepareAction"]')?.querySelector('[data-action-fields]');
+    if(fields)fields.innerHTML=offlineControls(value);
   }
   if (name === 'sample')
     $('#moduleInfo').innerHTML =

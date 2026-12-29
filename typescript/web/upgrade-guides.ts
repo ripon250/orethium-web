@@ -153,7 +153,7 @@ console.log(issued / UNIT, emission.remaining / UNIT)`,
     group: 'Integration',
     title: 'Offline wallet clients',
     intro:
-      'The extension and mobile projects sign direct native transfers offline. The local Handoff page handles submission.',
+      'Hybrid 04 wallets review 30 actions offline. Build an unsigned request on Handoff, approve it in the extension or mobile client, then return the signed file to your local node.',
     sections: [
       {
         title: 'Choose a client',
@@ -170,8 +170,16 @@ console.log(issued / UNIT, emission.remaining / UNIT)`,
         lang: 'JavaScript',
       },
       {
+        title: 'Choose one of 30 actions',
+        text: 'Use the transfer form for one recipient or the batch form for up to 64 distinct recipients. The Hybrid 04 selector covers staking and reward claims, token sends and locks, allowance revocation, NFT transfer, order cancellation, escrow, stream and milestone settlement, payment cancellation, voting, permission and sponsorship revocation, file revocation, recovery and rotation cancellation, and Shield contacts, delayed payments and recovery controls. Older wallets support only direct transfers here.',
+      },
+      {
+        title: 'Use exact amounts and deadlines',
+        text: 'Enter decimal OTH or issued tokens with up to six places. One unit equals 1,000,000 atomic units. The wallet shows issued-token amounts in atomic units. Copy the full uppercase transaction ID from Explorer. Choose Yes or No explicitly when voting. Enter absolute unlock and expiry times as Unix milliseconds UTC. Set an escrow expiry after unlock and within 365 days of creation. A Shield delay is a duration of 30,000 to 2,592,000,000 milliseconds. The offline device checks request fields. Validators enforce ownership, balances and deadlines against the current block.',
+      },
+      {
         title: 'Confirm on both sides',
-        text: 'Check the full amount, mixed-case addresses, network ID, memo and nonce before signing. Return only the OTH-SIGNED-1 packet, then verify and simulate it in Handoff. A signed packet can be submitted by anyone holding it. Keep passwords, seeds and backup JSON out of the Handoff fields.',
+        text: 'Check the action, amount, mixed-case addresses, network ID, memo, nonce, IDs, vote and times on both devices before signing. Verify the referenced proposal or transaction independently. Return only the OTH-SIGNED-1 packet, then verify and simulate it in Handoff. A signed packet can be submitted by anyone holding it. Keep passwords, seeds and backup JSON out of the Handoff fields.',
       },
       {
         title: 'Rust transfer SDK',
