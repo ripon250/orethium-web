@@ -1,4 +1,4 @@
-name: Publish verified Build 18 component
+name: Publish verified Build 19 component
 on:
   push:
     branches: [main]
@@ -14,22 +14,26 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
       - name: Select public source and check the complete component tree
         shell: bash
         run: |
           set -euo pipefail
-          test -z "$(git ls-files | grep -vxE 'README[.]md|[.]github/workflows/component[.]yml' || true)"
+          test "$(git rev-parse HEAD^)" = 6bf825f2e3374202358d36ffca4816cec44c27fe
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/component.yml
           git fetch --no-tags --depth=1 https://github.com/ripon250/orethium.git refs/heads/main
-          expected=250e1528e5f7be91443e487e95d0318d866f2df7
+          expected=9776101275074014d929e671263c1175f55d050f
           test "$(git rev-parse 'FETCH_HEAD^{tree}')" = "$expected"
           git show "$expected:release-tools/components.py" > "$RUNNER_TEMP/component.py"
-          echo "20da99bd7843b0e070690cfcea429ad1542dc3112fcc697b1a358706da496bd5  $RUNNER_TEMP/component.py" | sha256sum --check
+          echo "22fb88559ba53ed720dee326ea4f5a6d07c8416a5eab720da64c9cb406560155  $RUNNER_TEMP/component.py" | sha256sum --check
           python3 -I "$RUNNER_TEMP/component.py" export web "$RUNNER_TEMP/component" --tree "$expected"
+          git rm -r -q -- . ':!.github/workflows/component.yml'
           cp -R "$RUNNER_TEMP/component/." .
           git add -f .
           check="$RUNNER_TEMP/component-index"
           GIT_INDEX_FILE="$check" git read-tree "$(git write-tree)"
           GIT_INDEX_FILE="$check" git update-index --force-remove .github/workflows/component.yml
-          test "$(GIT_INDEX_FILE="$check" git write-tree)" = dd9c66e64f99cc1007cabaae364d733163635675
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Publish Build 18 source from verified Orethium tree'
+          test "$(GIT_INDEX_FILE="$check" git write-tree)" = 17da216fd8d9d3257fa4771065d7474b00c87781
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Publish Build 19 source from verified Orethium tree'
           git push origin HEAD:refs/heads/main
