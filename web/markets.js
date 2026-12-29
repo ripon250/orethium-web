@@ -2,7 +2,7 @@
 // remote prices or browser APIs. Pass the complete ordered block list at the same tip.
 import { creatorFeeMilliPct } from './tiers.js';
 
-const integer = n => n <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(n) : String(n);
+const integer = (n) => n <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(n) : String(n);
 const byText = (a,b) => a<b ? -1 : a>b ? 1 : 0;
 const transfers = new Set(['sendToken','transferFromToken']);
 const kinds = new Set(['createToken','createPool','swap','fillOrder','cancelOrder','addLiquidity','removeLiquidity','placeOrder',...transfers,'burnToken','lockToken',
@@ -33,7 +33,7 @@ export function tokenHolders(state,symbol) {
 function settle(pool,action) {
   const buy=action.side==='buy', input=action.amount;
   const rate=BigInt(creatorFeeMilliPct(pool));
-  const fee=n=>Number(BigInt(n)*rate/100000n);
+  const fee=(n)=>Number(BigInt(n)*rate/100000n);
   const paid=buy?input-fee(input):input;
   const weighted=BigInt(paid)*9970n;
   const gross=Number(BigInt(buy?pool.token:pool.oth)*weighted/
@@ -130,7 +130,7 @@ function collect(state,blocks,only) {
         book.volume+=BigInt(action.oth);book.traders.add(tx.from).add(action.maker);m.swaps++;break;
       case 'addLiquidity':case 'removeLiquidity':{
         const p=book.pool,adding=type==='addLiquidity',total=BigInt(p.units??1000000);
-        const part=x=>Number((BigInt(x)*BigInt(action.shares)+(adding?total-1n:0n))/total);
+        const part=(x)=>Number((BigInt(x)*BigInt(action.shares)+(adding?total-1n:0n))/total);
         event.oth=part(p.oth);event.amount=part(p.token);
         const sign=adding?1:-1;
         p.oth+=sign*event.oth;p.token+=sign*event.amount;p.units=Number(total)+sign*action.shares;

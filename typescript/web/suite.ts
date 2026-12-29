@@ -22,22 +22,22 @@ const topics=[
  ['proposals','Protocol council','Vote with a snapshot of active delegations. Review the two-day waiting period.'],
  ['operations','Node operations','Monitor validators and the independent reader, then rehearse an outage.']
 ];
-const act=(kind,text,extra='',style='')=>`<button type="button" class="btn ${style}" data-saction="${kind}" ${extra}>${text}</button>`;
-const field=(title,name,attrs='')=>`<label>${title}<input name="${name}" required autocapitalize="off" spellcheck="false" autocomplete="off" ${attrs}></label>`;
-const actionForm=(op,html,button)=>`<form data-suite="${op}">${html}<button class="btn primary">${button} <span aria-hidden="true">↗</span></button></form>`;
-const hint=body=>`<p class="s-help">${body}</p>`;
+const act=(kind: string,text: string,extra='',style='')=>`<button type="button" class="btn ${style}" data-saction="${kind}" ${extra}>${text}</button>`;
+const field=(title: string,name: string,attrs='')=>`<label>${title}<input name="${name}" required autocapitalize="off" spellcheck="false" autocomplete="off" ${attrs}></label>`;
+const actionForm=(op: string,html: string,button: string)=>`<form data-suite="${op}">${html}<button class="btn primary">${button} <span aria-hidden="true">↗</span></button></form>`;
+const hint=(body: string)=>`<p class="s-help">${body}</p>`;
 const payAmount=field('Amount in OTH','amount','inputmode="decimal" placeholder="0.000000" maxlength="17"');
 const address=field('Destination address','to','placeholder="OTH…" maxlength="61"');
-const choose=(title,name,values)=>`<label>${title}<select name="${name}">${values.map(x=>`<option>${x}</option>`).join('')}</select></label>`;
-const date=n=>new Date(n).toISOString().slice(0,16).replace('T',' ')+' UTC';
+const choose=(title: string,name: string,values: string[])=>`<label>${title}<select name="${name}">${values.map(x=>`<option>${x}</option>`).join('')}</select></label>`;
+const date=(n: number)=>new Date(n).toISOString().slice(0,16).replace('T',' ')+' UTC';
 const fileInput=field('Local file · up to 64 MiB','file','type="file"');
-const grid=(...items)=>`<section class="s-grid">${items.join('')}</section>`;
-const row=(body)=>`<article class="s-item">${body}</article>`;
-const control=(id,op,label)=>act(op,label,'data-id="'+id+'"');
-const txLink=(id,ctx)=>ctx.a('/explorer/tx/'+id,'Receipt','arrow-up-right','textlink');
-const list=(items,empty)=>items.join('')||hint(empty);
-const tipTime=s=>Math.max(s.timestamp,s.serverTime??0,Date.now());
-function dashboard(ctx){
+const grid=(...items: string[])=>`<section class="s-grid">${items.join('')}</section>`;
+const row=(body: string)=>`<article class="s-item">${body}</article>`;
+const control=(id: string,op: string,label: string)=>act(op,label,'data-id="'+id+'"');
+const txLink=(id: string,ctx: M.Studio)=>ctx.a('/explorer/tx/'+id,'Receipt','arrow-up-right','textlink');
+const list=(items: string[],empty: string)=>items.join('')||hint(empty);
+const tipTime=(s: M.State)=>Math.max(s.timestamp,s.serverTime??0,Date.now());
+function dashboard(ctx: M.Studio){
   const {state:s,icon,esc,a}=ctx;
   const data=metrics(s);
   const recent=data.slice(-32),max=Math.max(...recent.map(b=>b.txs),1);
@@ -63,15 +63,15 @@ function dashboard(ctx){
     <div class="s-line s-sub"><h2>Tools &amp; services</h2>${a('/developers/suite','Integration guide','book-open','textlink')}</div>
     <div class="s-tiles">${topics.map(([key,name,desc],i)=>`<a class="s-tile" href="/${key}"><div class="s-line"><span>${icon(menu.find(x=>x[0]===key)?.[2]||'network',21)}</span><small>${String(i+1).padStart(2,'0')} ${icon('arrow-up-right',15)}</small></div><h3>${name}</h3><p>${desc}</p></a>`).join('')}</div>`;
 }
-function metrics(s){
+function metrics(s: M.State){
   return s.blocks.map(b=>({height:b.height,timestamp:b.timestamp,txs:b.txs.length,votes:b.votes.length,hash:b.hash}));
 }
-function names(ctx){
+function names(ctx: M.Studio){
   const {state:s,me,panel,esc,copied,kv}=ctx;
   const now=tipTime(s);
   const n=field('Choose a name','name','placeholder="alex.oth" maxlength="28"');
   const rows=Object.entries<M.NameRecord>(s.names??{}).filter(([,r])=>r.until>now).map(([name,r])=>{
-    const button=(op,title)=>act(op,title,'data-name="'+esc(name)+'"');
+    const button=(op: string,title: string)=>act(op,title,'data-name="'+esc(name)+'"');
     return row(`<div class="s-line"><h3>${esc(name)}</h3><small>${r.owner===me?'You own this name':'Active'}</small></div>${kv('Owner',copied(r.owner))}${kv('Expires',date(r.until))}
       ${r.offer&&r.offer.until>now?kv('Offered to',copied(r.offer.to))+kv('Accept by',date(r.offer.until)):''}
       <div class="actions">${r.owner===me?(r.until-now<=30*86400000?button('renewName','Renew'):'')+(r.offer?button('cancelName','Cancel offer'):'')+
@@ -82,7 +82,7 @@ function names(ctx){
     panel('send','Pay by name',actionForm('sendName',n+'<output data-resolved></output>'+payAmount,'Review payment')+hint('Confirm the full address with the recipient. A change of owner or revision invalidates the payment.')))+
     panel('list-filter','Name directory',list(rows,'No active names. Register one to try an address lookup.'));
 }
-function files(ctx){
+function files(ctx: M.Studio){
   const {state:s,panel,esc,me,kv,copied}=ctx;
   const options=Object.entries<M.Certificate>(s.certificates??{}).filter(([,f])=>f.issuer===me&&!f.next&&f.revokedAt===null);
   return grid(panel('scan','Verify a file',actionForm('match',fileInput,'Check file history')+'<div id="s-match" aria-live="polite"></div>'+hint('The bytes stay here. A matching digest shows what an address signed. Check the issuer separately.')),
@@ -91,16 +91,16 @@ function files(ctx){
     panel('file-text','Public register',list(Object.entries<M.Certificate>(s.certificates??{}).reverse().map(([id,f])=>row(`<div class="s-line"><h3>${esc(f.title)} · V${f.version}</h3>${txLink(id,ctx)}</div>${kv('Issuer',copied(f.issuer))}${kv('SHA-256',copied(f.digest))}
     ${kv('Status',f.revokedAt!==null?'Revoked':f.next?'Superseded':'Current')}${f.previous?kv('Previous',txLink(f.previous,ctx)):''}${f.next?kv('Next',txLink(f.next,ctx)):''}${me===f.issuer&&f.revokedAt===null?control(id,'revokeFile','Review revocation'):''}`)),'Certificates will appear here after finalization.'));
 }
-function notes(ctx){
+function notes(ctx: M.Studio){
   const {panel,state:s,me,copied,kv}=ctx;
-  const inbox=s.blocks.flatMap(b=>b.txs).filter(t=>t.action.type==='sealedNote'&&[t.from,t.action.to].includes(me)).reverse();
+  const inbox=s.blocks.flatMap(b=>b.txs).filter(t=>t.action.type==='sealedNote'&&(t.from===me||t.action.to===me)).reverse();
   return grid(panel('lock-keyhole','Seal text',
     actionForm('seal',address+'<label>Private text<textarea autocomplete="off" name="note" required maxlength="2048" spellcheck="false"></textarea></label>','Generate a one-time key')+
     '<div id="s-sealed"></div>'+hint('Each note uses a new AES-256-GCM key. Share it separately over a trusted channel. Anyone with the key can read the text. Addresses, timing and length stay public.')),
     panel('key-round','Open a note',list(inbox.map(t=>row(kv('From',copied(t.from))+kv('To',copied(t.action.to))+txLink(t.id,ctx)+
       actionForm('open','<input type="hidden" name="id" value="'+t.id+'">'+field('One-time key','key','type="password" maxlength="44"'),'Decrypt locally')+'<output class="s-private"></output>')),'Unlock a wallet to see its signed notes. Decryption keys are never saved by this page.')));
 }
-function connect(ctx){
+function connect(ctx: M.Studio){
   const {panel,me,esc,a}=ctx;
   return grid(panel('qr-code','Request a payment',
     actionForm('makeRequest',field('Receiving address','to',`value="${esc(me)}" maxlength="61"`)+payAmount+field('Unique reference','reference','placeholder="order-1042" maxlength="48"')+
@@ -109,7 +109,7 @@ function connect(ctx){
     hint('Anyone can create a request. Confirm the recipient and reference independently. Importing a file grants no wallet permissions.')+
     '<div class="actions">'+a('/security/sign-in','Sign in','fingerprint')+a('/agents','Permissions','sliders-horizontal')+a('/merchant','Invoices','shopping-bag')+'</div>'));
 }
-function council(ctx){
+function council(ctx: M.Studio){
   const now=Math.max(Date.now(),tipTime(ctx.state));
   const {state:s,me,kv,panel,esc,money,copied,a}=ctx;
   return grid(panel('vote','Submit an OIP',actionForm('proposeChange',field('Title','title','maxlength="72"')+choose('Topic','category',['protocol','treasury','grants','security','community'])+
@@ -123,41 +123,41 @@ function council(ctx){
         ${Object.hasOwn(p.ballots,me)?kv('Your ballot',p.ballots[me]?'Yes':'No'):status==='Voting open'&&p.weights[me]?'<div class="actions">'+control(id,'yes','Vote yes')+control(id,'no','Vote no')+'</div>':''}`);
     }),'Activate a delegation before opening the first proposal.')+'</div>');
 }
-const tools={suite:dashboard,names,certificates:files,notes,proposals:council,connect};
-export function suitePage(key,ctx){
+const tools:Record<string,(ctx:M.Studio)=>string>={suite:dashboard,names,certificates:files,notes,proposals:council,connect};
+export function suitePage(key: string,ctx: M.Studio){
   const name={suite:'Network pulse',names:'Name service',notes:'Sealed notes',certificates:'File credentials',connect:'Orethium Connect',proposals:'Protocol council'}[key];
-  return ctx.head('Orethium · Local tools',name,'',ctx.a('/wallet',ctx.wallet?ctx.cut(ctx.me,6):'Open wallet','wallet'))+
+  return ctx.head('Orethium · Local tools',name!,'',ctx.a('/wallet',ctx.wallet?ctx.cut(ctx.me,6):'Open wallet','wallet'))+
     `<div class="suite10"><nav class="s-nav" aria-label="Network tools">${menu.map(([k,label,i])=>`<a href="/${k}" ${key===k?'aria-current="page"':''}>${ctx.icon(i,16)}${label}</a>`).join('')}</nav>${tools[key](ctx)}</div>`;
 }
-let discard;
+let discard: (()=>void)|null;
 export function clearNotes(){discard?.();discard=null}
-async function digest(file){
+async function digest(file: File){
   if(!file?.size||file.size>64*1024**2)throw Error('Choose a non-empty file up to 64 MiB.');
   const bytes=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
   return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
 }
-export function mountSuite(ctx){
+export function mountSuite(ctx: M.Studio&{currentState?:()=>M.State}){
   const {state:s,review,fail,downloadJson,validAddress,units,me,esc,kv,copied,ensureWallet}=ctx;
-  const root=find(document, '.suite10', HTMLElement);
+  const root=find(document, '.suite10', HTMLElement)!;
   clearNotes();
   const current=()=>ctx.currentState?.()??s;
-  const byName=n=>current().names?.[n.trim().toLowerCase()];
-  const pay=find(root, '[data-suite="sendName"]', HTMLFormElement);
+  const byName=(n: string)=>current().names?.[n.trim().toLowerCase()];
+  const pay=find(root, '[data-suite="sendName"]', HTMLFormElement)!;
   const payName=pay && find(pay,'[name=name]',HTMLInputElement);
   function resolveName(){
-    const record=byName(payName.value);
-    pay.querySelector('output').textContent=record?.until>tipTime(current())?record.owner:'No active registration';
+    const record=byName(payName!.value);
+    pay.querySelector('output')!.textContent=record?.until>tipTime(current())?record.owner:'No active registration';
   }
-  if(pay)payName.oninput=resolveName;
-  let sealed;
+  if(pay)payName!.oninput=resolveName;
+  let sealed: M.Draft|undefined;
   const revisions=new WeakMap();
   root.addEventListener('input',event=>{
     if (!isField(event.target))return;
     const form=event.target.form;
     if(!form)return;
     revisions.set(form,(revisions.get(form)??0)+1);
-    if(form.dataset.suite==='match')root.querySelector('#s-match').replaceChildren();
-    if(form.dataset.suite==='open')form.parentElement.querySelector('output').textContent='';
+    if(form.dataset.suite==='match')root.querySelector('#s-match')!.replaceChildren();
+    if(form.dataset.suite==='open')form.parentElement!.querySelector('output')!.textContent='';
   });
   function reset(){
     sealed=undefined;
@@ -169,12 +169,12 @@ export function mountSuite(ctx){
   }
   if(root.querySelector('#s-sealed')){
     discard=reset;
-    find(root, '[data-suite="seal"]', HTMLFormElement).oninput=()=>{sealed=undefined;root.querySelector('#s-sealed').replaceChildren()};
+    find(root, '[data-suite="seal"]', HTMLFormElement)!.oninput=()=>{sealed=undefined;root.querySelector('#s-sealed')!.replaceChildren()};
   }
-  async function submit(form){
+  async function submit(form: M.Form){
     const revision=revisions.get(form);
     const unchanged=()=>form.isConnected&&revisions.get(form)===revision;
-    const type=form.dataset.suite,v=textFields(form);
+    const type=form.dataset.suite!,v=textFields(form);
     const name=v.name?.trim().toLowerCase();
     if(type==='registerName')return review({type,name});
     if(['offerName','sendName'].includes(type)){
@@ -192,7 +192,7 @@ export function mountSuite(ctx){
       if(!unchanged())return;
       if(type==='match'){
         const matches=Object.entries<M.Certificate>(current().certificates??{}).filter(([,f])=>f.digest===hash&&f.size===file.size);
-        root.querySelector('#s-match').innerHTML=kv('SHA-256',copied(hash))+
+        root.querySelector('#s-match')!.innerHTML=kv('SHA-256',copied(hash))+
           list(matches.map(([id,f])=>row(kv('Match',esc(f.title))+kv('Issuer',copied(f.issuer,0))+kv('Version',f.version)+
             kv('Status',f.revokedAt!==null?'Revoked':f.next?'Superseded':'Current')+txLink(id,ctx))),'No file with this digest is registered at this tip.');
         return;
@@ -219,15 +219,15 @@ export function mountSuite(ctx){
       if(!form.isConnected||discard!==reset||form.elements.note.value!==v.note||form.elements.to.value!==v.to)return;
       form.elements.note.value='';
       sealed=packet.action;
-      const box=root.querySelector('#s-sealed');
+      const box=root.querySelector('#s-sealed')!;
       box.innerHTML=hint('Save this key privately before signing. It disappears when you leave, lock or send. Keep the key off chain.')+
         '<input readonly class="s-private" type="password" autocomplete="off" aria-label="Note key"><div class="actions">'+act('reveal','Show key')+
         act('sealedNote','Review sealed note')+act('discard','Discard')+'</div>';
-      box.querySelector('input').value=packet.key;
+      box.querySelector('input')!.value=packet.key;
       return;
     }
     if(type==='open'){
-      const box=form.parentElement.querySelector('output');
+      const box=form.parentElement!.querySelector('output')!;
       box.textContent='';
       form.elements.key.value='';
       const record=await ctx.rpc('transaction/'+v.id);
@@ -241,13 +241,14 @@ export function mountSuite(ctx){
     if (!(event.target instanceof HTMLFormElement)) return;
     const b=event.submitter;
     if(b instanceof HTMLButtonElement)b.disabled=true;
-    try{await submit(event.target)}catch(error){fail(error)}finally{if(b instanceof HTMLButtonElement)b.disabled=false}
+    try{await submit(event.target as M.Form)}catch(error){fail(error)}finally{if(b instanceof HTMLButtonElement)b.disabled=false}
   };
   root.onclick=event=>{
     if (!(event.target instanceof Element)) return;
     const b=event.target.closest('[data-saction]');
     if(!(b instanceof HTMLButtonElement))return;
-    const {saction:type,id,name}=b.dataset;
+    const {saction:type,id,name=''}=b.dataset;
+    if(!type)return;
     try{
       if(type==='metrics'){
         const lines=['height,timestamp_ms,transactions,votes,block_hash',...metrics(s).map(r=>Object.values(r).join(','))];
@@ -256,9 +257,9 @@ export function mountSuite(ctx){
         el.href=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/csv'}));
         el.click();setTimeout(()=>URL.revokeObjectURL(el.href),30000);return;
       }
-      if(type==='pick'){payName.value=name;resolveName();find(pay,'[name=amount]',HTMLInputElement).focus();return}
+      if(type==='pick'){payName!.value=name;resolveName();find(pay,'[name=amount]',HTMLInputElement)!.focus();return}
       if(type==='reveal'){
-        const input=find(root, '#s-sealed input', HTMLInputElement);
+        const input=find(root, '#s-sealed input', HTMLInputElement)!;
         input.type=input.type==='password'?'text':'password';
         b.textContent=input.type==='password'?'Show key':'Hide key';return;
       }

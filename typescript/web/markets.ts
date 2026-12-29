@@ -1,18 +1,24 @@
+type MarketSnapshot = Omit<M.Market,'createdAt'|'createdHeight'|'createdTx'|'lastActivity'> & {
+  createdAt:number|null;createdHeight:number|null;createdTx:string|null;lastActivity:number|null;
+};
+type Reserve = Pick<M.Pool,'oth'|'token'|'supply'|'tiered'|'creatorFeeBps'> & {units?:number};
+type Book = {ordinal:number;traders:Set<string>;pool:Reserve|null;supply:number;volume:bigint;
+  locks:Map<string,number>;events:M.TokenEvent[];summary:MarketSnapshot};
 import type * as M from './models.js';
 // Read-only, deterministic projections of committed Orethium history. No wall clock,
 // remote prices or browser APIs. Pass the complete ordered block list at the same tip.
 import { creatorFeeMilliPct } from './tiers.js';
 
-const integer = n => n <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(n) : String(n);
-const byText = (a,b) => a<b ? -1 : a>b ? 1 : 0;
+const integer = (n: bigint) => n <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(n) : String(n);
+const byText = (a: string|bigint,b: string|bigint) => a<b ? -1 : a>b ? 1 : 0;
 const transfers = new Set(['sendToken','transferFromToken']);
 const kinds = new Set(['createToken','createPool','swap','fillOrder','cancelOrder','addLiquidity','removeLiquidity','placeOrder',...transfers,'burnToken','lockToken',
   'unlockToken','approveToken','revokeToken','fundStream','claimStream']);
 
-export function tokenHolders(state,symbol) {
+export function tokenHolders(state: M.State,symbol: string) {
   if (!Object.hasOwn(state.tokens,symbol)) return [];
   const {balances,locks={},supply}=state.tokens[symbol];
-  const locked=new Map();
+  const locked=new Map<string,number>();
   for(const {owner,amount} of Object.values<M.TokenLock>(locks))locked.set(owner,(locked.get(owner)||0)+amount);
   // A vested grant cannot be redirected. Unclaimed units belong to the fixed
   // beneficiary for ownership projections, but cannot be spent until claimed.
@@ -31,10 +37,10 @@ export function tokenHolders(state,symbol) {
 // Swap actions store input and a signed minimum, never actual output. Replay
 // reserve changes from pool creation using the same integer rounding as the ledger.
 // The OTH leg records gross value, including the creator fee once on both sides.
-function settle(pool,action) {
+function settle(pool: Reserve,action: {amount:number;side:string}) {
   const buy=action.side==='buy', input=action.amount;
   const rate=BigInt(creatorFeeMilliPct(pool));
-  const fee=n=>Number(BigInt(n)*rate/100000n);
+  const fee=(n: number)=>Number(BigInt(n)*rate/100000n);
   const paid=buy?input-fee(input):input;
   const weighted=BigInt(paid)*9970n;
   const gross=Number(BigInt(buy?pool.token:pool.oth)*weighted/
@@ -47,7 +53,7 @@ function settle(pool,action) {
 
 // Replay both legs under the original transaction ID. The intermediate sale
 // must be replayed even for a query that filters on just the destination.
-function* projectAction(tx,books,streams,orders,at) {
+function* projectAction(tx: M.Entry,books: Map<string,Book>,streams: Map<string,M.Action&{claimed:number}>,orders: Map<string,M.Action>,at: number) {
   const a=tx.action;
   // A closed order no longer exists in state.limitOrders. Join it to its
   // original offer so the token history retains both wallets and cancellations.
@@ -64,8 +70,8 @@ function* projectAction(tx,books,streams,orders,at) {
     if(!pool)throw Error('Token activity requires complete route history.');
     const sale={type:'swap',side:'sell',symbol:a.symbol,amount:a.amount};
     const {oth,creatorFee}=settle({...pool},sale);
-    yield sale;
-    yield {type:'swap',side:'buy',symbol:a.outputSymbol,amount:oth-creatorFee};
+    yield sale as M.Action;
+    yield {type:'swap',side:'buy',symbol:a.outputSymbol,amount:oth-creatorFee} as M.Action;
     return;
   }
   if(a.type==='fundStream' && a.symbol!=='OTH')streams.set(tx.id,{...a,claimed:0});
@@ -81,9 +87,9 @@ function* projectAction(tx,books,streams,orders,at) {
   yield a;
 }
 
-function collect(state,blocks,only?:string) {
-  const map=new Map();
-  const streams=new Map(),orders=new Map();
+function collect(state: M.State,blocks: M.Block[],only?:string) {
+  const map=new Map<string,Book>();
+  const streams=new Map<string,M.Action & {claimed:number}>(),orders=new Map<string,M.Action>();
   for(const t of Object.values<M.Token>(state.tokens)){
     const pool=state.pools?.[t.symbol];
     const people=tokenHolders(state,t.symbol);
@@ -127,11 +133,11 @@ function collect(state,blocks,only?:string) {
         event.from=action.side==='sell'?action.maker:tx.from;
         event.to=action.side==='sell'?tx.from:action.maker;
         event.amount=action.token;event.oth=action.oth;
-        event.creatorFee=Number(BigInt(action.oth)*BigInt(creatorFeeMilliPct(book.pool))/100000n);
+        event.creatorFee=Number(BigInt(action.oth)*BigInt(creatorFeeMilliPct(book.pool!))/100000n);
         book.volume+=BigInt(action.oth);book.traders.add(tx.from).add(action.maker);m.swaps++;break;
       case 'addLiquidity':case 'removeLiquidity':{
-        const p=book.pool,adding=type==='addLiquidity',total=BigInt(p.units??1000000);
-        const part=x=>Number((BigInt(x)*BigInt(action.shares)+(adding?total-1n:0n))/total);
+        const p=book.pool!,adding=type==='addLiquidity',total=BigInt(p.units??1000000);
+        const part=(x: number)=>Number((BigInt(x)*BigInt(action.shares)+(adding?total-1n:0n))/total);
         event.oth=part(p.oth);event.amount=part(p.token);
         const sign=adding?1:-1;
         p.oth+=sign*event.oth;p.token+=sign*event.amount;p.units=Number(total)+sign*action.shares;
@@ -159,7 +165,7 @@ function collect(state,blocks,only?:string) {
   return map;
 }
 
-export function tokenMarkets(state,blocks=state.blocks) {
+export function tokenMarkets(state: M.State,blocks=state.blocks) {
   const books=[...collect(state,blocks).values()];
   for(const {summary:m,traders,volume} of books) {
     m.traders=traders.size;
@@ -173,7 +179,7 @@ export function tokenMarkets(state,blocks=state.blocks) {
     .map(book=>book.summary);
 }
 
-export function tokenActivity(state,symbol,blocks=state.blocks) {
+export function tokenActivity(state: M.State,symbol: string,blocks=state.blocks) {
   if(typeof symbol!=='string'||!Object.hasOwn(state.tokens,symbol))return [];
-  return collect(state,blocks,symbol).get(symbol).events.reverse();
+  return collect(state,blocks,symbol).get(symbol)!.events.reverse();
 }

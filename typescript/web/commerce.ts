@@ -1,26 +1,27 @@
+import type * as M from './models.js';
 import { find, textFields } from './dom.js';
 import {swapEstimate} from './studio.js';
 import {creatorFeeMilliPct} from './tiers.js';
 
 const day = 86_400_000;
-const fraction = (value,n,d) => Number(BigInt(value)*BigInt(n)/BigInt(d));
-const stamp = ms => new Date(ms).toLocaleString('en-GB',{
+const fraction = (value: number,n: number,d: number) => Number(BigInt(value)*BigInt(n)/BigInt(d));
+const stamp = (ms: number) => new Date(ms).toLocaleString('en-GB',{
   day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short',
 });
-const valueAt = ms => new Date(ms-60_000*new Date(ms).getTimezoneOffset()).toISOString().slice(0,19);
-const vested = (s,now) => now < s.cliffAt ? 0 : now >= s.endsAt ? s.amount :
+const valueAt = (ms: number) => new Date(ms-60_000*new Date(ms).getTimezoneOffset()).toISOString().slice(0,19);
+const vested = (s: Pick<M.Stream,'amount'|'cliffAt'|'startsAt'|'endsAt'>,now: number) => now < s.cliffAt ? 0 : now >= s.endsAt ? s.amount :
   fraction(s.amount,now-s.startsAt,s.endsAt-s.startsAt);
-const check = (ok,msg) => { if (!ok) throw Error(msg); };
-const rate = n => (n/1000)+'%';
-const hint = (ctx,msg) => `<p class="hint instruction">${ctx.icon('badge-info',17)}<span>${msg}</span></p>`;
-const note = text => `<div class="cm-note">${text}</div>`;
-const submit = (ctx,title) => ctx.wallet ?
+const check = (ok: unknown,msg: string) => { if (!ok) throw Error(msg); };
+const rate = (n: number) => (n/1000)+'%';
+const hint = (ctx: M.Studio,msg: string) => `<p class="hint instruction">${ctx.icon('badge-info',17)}<span>${msg}</span></p>`;
+const note = (text: string) => `<div class="cm-note">${text}</div>`;
+const submit = (ctx: M.Studio,title: string) => ctx.wallet ?
   `<button type="submit" class="btn primary">${title}${ctx.icon('arrow-right',17)}</button>` :
   ctx.a('/wallet',ctx.me?'Unlock wallet':'Open wallet','wallet','btn primary');
-const amountField = title => `<label>${title}<input name="amount" required inputmode="decimal" placeholder="0.00" autocomplete="off"></label>`;
-const dateField = (field,title,at) => `<label>${title}<input type="datetime-local" step="1" value="${valueAt(at)}" name="${field}" required></label>`;
-const options = (ctx,list:string[],pick?:string) => list.map(k => `<option ${k===pick?'selected':''} value="${ctx.esc(k)}">${ctx.esc(k)}</option>`).join('');
-const available = ({state,me},symbol) => symbol==='OTH' ? (state.accounts[me]?.balance ?? 0) :
+const amountField = (title: string) => `<label>${title}<input name="amount" required inputmode="decimal" placeholder="0.00" autocomplete="off"></label>`;
+const dateField = (field: string,title: string,at: number) => `<label>${title}<input type="datetime-local" step="1" value="${valueAt(at)}" name="${field}" required></label>`;
+const options = (ctx: M.Studio,list:string[],pick?:string) => list.map(k => `<option ${k===pick?'selected':''} value="${ctx.esc(k)}">${ctx.esc(k)}</option>`).join('');
+const available = ({state,me}: M.Studio,symbol: string) => symbol==='OTH' ? (state.accounts[me]?.balance ?? 0) :
   (state.tokens[symbol]?.balances[me] ?? 0);
 const modes = [
   ['stream','clock-3','Streams & vesting'],
@@ -28,7 +29,7 @@ const modes = [
   ['swap','arrow-left-right','Token routes'],
 ];
 
-function booking(ctx,kind) {
+function booking(ctx: M.Studio,kind: string) {
   const stream = kind==='stream';
   const start = Date.now()+5*60_000;
   const fields = stream ?
@@ -50,7 +51,7 @@ function booking(ctx,kind) {
     </form>`);
 }
 
-function guide(ctx,kind) {
+function guide(ctx: M.Studio,kind: string) {
   const stream = kind==='stream';
   const steps = stream ?
     [['Fund','Deposit OTH for a payment stream or choose a token for a vesting grant.'],
@@ -67,7 +68,7 @@ function guide(ctx,kind) {
   </div>`;
 }
 
-function swaps(ctx) {
+function swaps(ctx: M.Studio) {
   const {state,a,mini,panel,icon} = ctx;
   const symbols = Object.keys(state.pools);
   const initial = symbols.find(k=>available(ctx,k)>0) ?? symbols[0];
@@ -100,19 +101,20 @@ function swaps(ctx) {
     </div></div>`;
 }
 
-function contracts(ctx,kind) {
+function contracts(ctx: M.Studio,kind: string) {
   const {state,me,wallet,mini,money,kv,esc,copied,icon,a} = ctx;
   const stream = kind==='stream';
-  const records = Object.values<{from:string;to:string}>((stream?state.streams:state.milestones) ?? {})
+  const records = Object.values<M.Stream|M.Milestone>((stream?state.streams:state.milestones) ?? {})
     .filter(r=>r.from===me || r.to===me).reverse();
-  const button = (type,id,name) => wallet ?
+  const button = (type: string,id: string,name: string) => wallet ?
     `<button type="button" class="btn" data-settle="${type}" data-record="${id}">${name}${icon('arrow-right',16)}</button>` :
     a('/wallet','Unlock to sign','wallet','btn');
-  const card = r => {
+  const card = (record: M.Stream | M.Milestone) => {
+    const r = record as M.Stream & M.Milestone;
     const outgoing = r.from===me;
     const now = Math.max(state.timestamp,Date.now());
     const unit = stream ? r.symbol : 'OTH';
-    const units = n => money(n)+' '+esc(unit);
+    const units = (n: number) => money(n)+' '+esc(unit);
     const paid = stream ? r.claimed : fraction(r.amount,r.releases.length,r.stages);
     const due = stream ? vested(r,now)-r.claimed : 0;
     const finished = paid===r.amount || !!r.refund;
@@ -140,7 +142,7 @@ function contracts(ctx,kind) {
   </div>`;
 }
 
-export function commercePage(ctx) {
+export function commercePage(ctx: M.Studio) {
   const selected = new URLSearchParams(location.search).get('tab');
   const kind = modes.find(([key])=>key===selected)?.[0] ?? 'stream';
   const tabs = modes.map(([key,ico,name])=>
@@ -152,7 +154,7 @@ export function commercePage(ctx) {
     </section>`;
 }
 
-function values(form,ctx,validate) {
+function values(form: HTMLFormElement,ctx: M.Studio,validate: boolean) {
   const {state,me,units,validAddress} = ctx;
   const d = textFields(form);
   const amount = units(d.amount);
@@ -188,47 +190,47 @@ function values(form,ctx,validate) {
   return {action:{type:'fundStream',...base,symbol,startsAt,cliffAt,endsAt}};
 }
 
-function quote(ctx,form) {
+function quote(ctx: M.Studio,form: HTMLFormElement) {
   const {kv,money,esc} = ctx;
   const {action:r,sell,buy} = values(form,ctx,false);
-  if ('outputSymbol' in r) return kv('Estimated receipt',money(buy.out)+' '+esc(r.outputSymbol))+
+  if ('outputSymbol' in r) return kv('Estimated receipt',money(buy!.out)+' '+esc(r.outputSymbol))+
     kv('Intermediate minimum',money(r.minBridge)+' OTH')+kv('Final minimum',money(r.minOut)+' '+esc(r.outputSymbol))+
-    kv('Sell creator fee',money(sell.creatorFee)+' OTH · '+rate(r.sellFeeCap))+
-    kv('Buy creator fee',money(buy.creatorFee)+' OTH · '+rate(r.buyFeeCap));
+    kv('Sell creator fee',money(sell!.creatorFee)+' OTH · '+rate(r.sellFeeCap!))+
+    kv('Buy creator fee',money(buy!.creatorFee)+' OTH · '+rate(r.buyFeeCap!));
   if ('stages' in r) return kv('First stage',money(fraction(r.amount,1,r.stages))+' OTH')+
     kv('Final stage',money(r.amount-fraction(r.amount,r.stages-1,r.stages))+' OTH')+kv('Expires',stamp(r.expiresAt));
-  const qty = n=>money(n)+' '+esc(r.symbol);
+  const qty = (n: number)=>money(n)+' '+esc(r.symbol);
   return kv('At first claim',qty(vested(r,r.cliffAt)))+
     kv('At midpoint',qty(vested(r,r.startsAt+Math.floor((r.endsAt-r.startsAt)/2))))+
     kv('At completion',qty(r.amount));
 }
 
-export function mountCommerce(ctx) {
+export function mountCommerce(ctx: M.Studio) {
   const root = find(document, '.cm-desk', HTMLElement);
   if (!root) return;
   const form = find(root, 'form[data-book]', HTMLFormElement);
-  const estimate = root.querySelector('[data-estimate]');
-  const mode = root.dataset.mode;
+  const estimate = root.querySelector('[data-estimate]')!;
+  const mode = root.dataset.mode!;
   const records = root.querySelector('[data-agreements]');
   const asset = find(root, 'form[data-book] [name=symbol]', HTMLSelectElement);
-  const outputAsset = find(root, 'form[data-book] [name=outputSymbol]', HTMLSelectElement);
-  let refreshQuote;
+  const outputAsset = find(root, 'form[data-book] [name=outputSymbol]', HTMLSelectElement)!;
+  let refreshQuote: ()=>void;
   if (form) {
     const update = () => {
       const symbol = asset?.value ?? 'OTH';
-      form.querySelector('[data-budget]').textContent = ctx.me ?
+      form.querySelector('[data-budget]')!.textContent = ctx.me ?
         'Available · '+ctx.money(available(ctx,symbol))+' '+symbol : 'Sign in with a wallet to see your available balance';
       if (mode==='swap') {
         const row = root.querySelectorAll('[data-flow] div');
-        row[0].lastChild.textContent=symbol;
-        row[2].lastChild.textContent=outputAsset.value;
+        row[0].lastChild!.textContent=symbol;
+        row[2].lastChild!.textContent=outputAsset.value;
       }
-      if (!find(form, '[name=amount]', HTMLInputElement).value) {
+      if (!find(form, '[name=amount]', HTMLInputElement)!.value) {
         estimate.textContent = mode==='swap'?'Enter an amount to see both swap legs.':'Enter an amount to preview the release schedule.';
         return;
       }
       try { estimate.innerHTML=quote(ctx,form); }
-      catch (error) { estimate.textContent=error.message; }
+      catch (error) { estimate.textContent=(error instanceof Error ? error.message : String(error)); }
     };
     refreshQuote=update;
     form.addEventListener('input',update);
@@ -248,6 +250,7 @@ export function mountCommerce(ctx) {
       try {
         ctx.ensureWallet();
         const type = button.dataset.settle, id = button.dataset.record;
+        if(!type||!id)throw Error('Settlement unavailable.');
         ctx.review(type==='releaseMilestone' ? {type,id,stage:ctx.state.milestones[id].releases.length+1} : {type,id});
       } catch (error) { ctx.fail(error); }
     });
@@ -263,7 +266,7 @@ export function mountCommerce(ctx) {
   }
   // Keep edited fields in place while advancing both the displayed quote and
   // the snapshot used for the next signature review.
-  return next => {
+  return (next:M.Studio) => {
     if(!root.isConnected || next.me!==ctx.me || next.state.network!==ctx.state.network)return false;
     if(!form)return false; // A new market may have made a route available.
     const symbols=mode==='swap'?Object.keys(next.state.pools):['OTH',...Object.keys(next.state.tokens)];
@@ -282,9 +285,9 @@ export function mountCommerce(ctx) {
 
 // Show the signer the beneficiary, exact units and fee bounds rather than raw
 // action JSON. Historical receipts retain the exact signed minimums.
-export function commerceDetails(a,ctx) {
+export function commerceDetails(a: M.Action,ctx: M.Studio) {
   const {state,kv,money,esc,copied} = ctx;
-  const qty = (n,k='OTH') => money(n)+' '+esc(k);
+  const qty = (n: number,k='OTH') => money(n)+' '+esc(k);
   if (a.type==='swapRoute') return kv('Action','Atomic token route')+
     kv('Sell',qty(a.amount,a.symbol))+kv('Minimum via OTH',qty(a.minBridge))+
     kv('Minimum received',qty(a.minOut,a.outputSymbol))+
@@ -299,17 +302,17 @@ export function commerceDetails(a,ctx) {
       note('The beneficiary alone can claim. Funding is irreversible.'):
       kv('Stages',a.stages)+kv('Deadline',stamp(a.expiresAt))+note('Approve releases individually. Refund any unpaid remainder after expiry.'));
   }
-  const labels = {claimStream:'Claim accrued units',releaseMilestone:'Release a stage',refundMilestone:'Refund unpaid amount'};
+  const labels:Record<string,string> = {claimStream:'Claim accrued units',releaseMilestone:'Release a stage',refundMilestone:'Refund unpaid amount'};
   if (!Object.hasOwn(labels,a.type)) return '';
   const stream = a.type==='claimStream';
   const record = stream?state.streams?.[a.id]:state.milestones?.[a.id];
   if(!record) return '';
-  const amount = stream ? record.amount : a.type==='releaseMilestone' ?
+  const amount = 'symbol' in record ? record.amount : a.type==='releaseMilestone' ?
     fraction(record.amount,a.stage,record.stages)-fraction(record.amount,a.stage-1,record.stages) :
     record.amount-fraction(record.amount,record.releases.length,record.stages);
   return kv('Action',labels[a.type])+kv('Agreement',copied(a.id))+
     kv('Reference',esc(record.reference))+kv('Recipient',copied(a.type==='refundMilestone'?record.from:record.to,0))+
-    (a.stage?kv('Stage',a.stage+' / '+record.stages):'')+
-    kv(stream?'Total funded':'Settlement',qty(amount,record.symbol))+
+    (a.stage&&'stages' in record?kv('Stage',a.stage+' / '+record.stages):'')+
+    kv(stream?'Total funded':'Settlement',qty(amount,'symbol' in record?record.symbol:'OTH'))+
     (stream?note('The claim pays all newly accrued units at the finalized block time.'):'');
 }

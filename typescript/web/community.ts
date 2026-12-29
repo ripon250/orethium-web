@@ -1,3 +1,9 @@
+type Ticket = {id:string;kind:string;alias:string;focus:string;title:string;details:string;testerId:string;
+  status:string;moves:string[];created:number;severity:string;bounty:string;amountOTH:string;milestone:string;
+  rollback:string;height:number;version:string;
+  history:{by:string;at:number;status:string;severity?:string;bounty?:string;note:string}[]};
+type Community = Record<keyof typeof views,Ticket[]> & {revision:number;network:string};
+import type * as M from './models.js';
 import { find, findAll, textFields } from './dom.js';
 const views = {
   testers: [
@@ -34,7 +40,7 @@ const views = {
   ],
 };
 const levels = ['low', 'medium', 'high', 'critical'];
-const names = {
+const names: Record<string,string> = {
   reported: 'Reported',
   triaged: 'Triaged',
   retest: 'Retest',
@@ -45,16 +51,16 @@ const names = {
   recommended: 'Recommended',
   draft: 'Draft',
 };
-const date = (t) =>
+const date = (t: number) =>
   new Date(t).toLocaleString('en-GB', {
     day: '2-digit',
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
   });
-let lastTab = 'testers';
+let lastTab:keyof typeof views = 'testers';
 
-export function communityPage({ head, icon }) {
+export function communityPage({ head, icon }: M.UI<'head'|'icon'>) {
   return `<div class="community-page">
     ${head(
       'Community testnet · Local only',
@@ -75,28 +81,28 @@ export function communityPage({ head, icon }) {
   </div>`;
 }
 
-export async function mountCommunity({ rpc, notify, fail, downloadJson, esc, icon }) {
-  const root = find(document, '.community-page', HTMLElement);
+export async function mountCommunity({ rpc, notify, fail, downloadJson, esc, icon }: M.UI<'rpc'|'notify'|'fail'|'downloadJson'|'esc'|'icon'>) {
+  const root = find(document, '.community-page', HTMLElement)!;
   if (!root || root.dataset.mounted) return;
   root.dataset.mounted = 'true';
-  const get = (selector) => root.querySelector(selector);
-  let data,
-    tab = lastTab,
+  const get = (selector: string) => root.querySelector<HTMLElement>(selector)!;
+  let data: Community,
+    tab:keyof typeof views = lastTab,
     editing = '',
     busy = false,
     page = 0;
   const drafts = new Map();
-  const findEntry = (id) => data[tab].find((item) => item.id === id);
-  const author = (id) => data.testers.find((t) => t.id === id)?.alias || id;
-  const button = (text, glyph, extra, cls = 'btn') =>
+  const findEntry = (id: string) => data[tab].find((item) => item.id === id);
+  const author = (id: string) => data.testers.find((t) => t.id === id)?.alias || id;
+  const button = (text: string, glyph: string, extra: string, cls = 'btn') =>
     `<button type="button" class="${cls}" ${extra}>${icon(glyph, 16)}${text}</button>`;
-  const send = (text) =>
+  const send = (text: string) =>
     `<button type="submit" class="btn primary">${text}${icon('arrow-right', 16)}</button>`;
-  const input = (name, label, placeholder, max, opts = '') =>
+  const input = (name: string, label: string, placeholder: string, max: number, opts = '') =>
     `<label>${label}<input name="${name}" placeholder="${placeholder}" maxlength="${max}" required ${opts}></label>`;
-  const area = (name, label, placeholder, max) =>
+  const area = (name: string, label: string, placeholder: string, max: number) =>
     `<label>${label}<textarea name="${name}" rows="3" placeholder="${placeholder}" maxlength="${max}" required></textarea></label>`;
-  const choice = (name:string, label:string, options, active?:string) =>
+  const choice = (name:string, label:string, options: (string|string[])[], active?:string) =>
     `<label>${label}<select name="${name}" required>${options
       .map((opt) => {
         const [value, text] = Array.isArray(opt) ? opt : [opt, names[opt] || opt];
@@ -105,7 +111,7 @@ export async function mountCommunity({ rpc, notify, fail, downloadJson, esc, ico
       .join('')}</select></label>`;
   const aliases = (excluding?:string) =>
     data.testers.filter((t) => t.id !== excluding).map((t) => [t.id, t.alias]);
-  const empty = (glyph, title, body) =>
+  const empty = (glyph: string, title: string, body: string) =>
     `<div class="cm-empty"><span>${icon(glyph, 30)}</span><h3>${title}</h3><p>${body}</p></div>`;
   function editor() {
     const [glyph, , op, title] = views[tab];
@@ -160,7 +166,7 @@ export async function mountCommunity({ rpc, notify, fail, downloadJson, esc, ico
       <form id="community-form" autocomplete="off">${body}<div class="cm-actions">${send(edit ? 'Save revision' : title)}
       ${edit ? button('Cancel', 'arrow-left', 'data-community-cancel') : ''}</div></form>`;
   }
-  function review(item) {
+  function review(item: Ticket) {
     const controls = [];
     if (item.kind !== 'finding' && ['draft', 'changes'].includes(item.status))
       controls.push(button('Edit draft', 'file-text', `data-community-edit="${esc(item.id)}"`));
@@ -188,7 +194,7 @@ export async function mountCommunity({ rpc, notify, fail, downloadJson, esc, ico
       </form></details>`
     );
   }
-  function record(item) {
+  function record(item: Ticket) {
     if (item.kind === 'tester')
       return `<article class="cm-alias"><div>${icon('user-round', 18)}<b>${esc(item.alias)}</b></div>
         <small>${esc(item.focus)} · ${esc(item.id)}</small></article>`;
@@ -237,7 +243,7 @@ export async function mountCommunity({ rpc, notify, fail, downloadJson, esc, ico
       }`;
   }
   function remember() {
-    const form = get('#community-form');
+    const form = get('#community-form') as HTMLFormElement;
     if (form && !editing) drafts.set(tab, textFields(form));
   }
   function paint() {
@@ -246,13 +252,13 @@ export async function mountCommunity({ rpc, notify, fail, downloadJson, esc, ico
     get('#community-tabs').innerHTML = Object.entries(views)
       .map(
         ([key, [glyph, label]]) =>
-          `<button type="button" data-community-tab="${key}" aria-pressed="${key === tab}">${icon(glyph, 20)}<span>${label}</span><b>${data[key].length}</b></button>`,
+          `<button type="button" data-community-tab="${key}" aria-pressed="${key === tab}">${icon(glyph, 20)}<span>${label}</span><b>${data[key as keyof typeof views].length}</b></button>`,
       )
       .join('');
     get('#community-editor').innerHTML = editor();
     const values = (editing ? findEntry(editing) : drafts.get(tab)) || {};
-    for (const field of get('#community-form')?.elements || []) {
-      if (field.name && Object.hasOwn(values, field.name)) field.value = values[field.name];
+    for (const field of find(root,'#community-form',HTMLFormElement)?.elements || []) {
+      if ((field instanceof HTMLInputElement||field instanceof HTMLTextAreaElement||field instanceof HTMLSelectElement) && field.name && Object.hasOwn(values, field.name)) field.value = values[field.name];
     }
     queue();
   }
@@ -285,7 +291,7 @@ export async function mountCommunity({ rpc, notify, fail, downloadJson, esc, ico
         b.disabled = false;
         delete b.dataset.cmBusy;
       });
-      get('[data-community-export]').disabled = !data;
+      find(root,'[data-community-export]',HTMLButtonElement)!.disabled = !data;
     }
   }
   root.addEventListener('click', (e) => {
@@ -310,8 +316,8 @@ export async function mountCommunity({ rpc, notify, fail, downloadJson, esc, ico
       queue();
       return;
     }
-    if (d.communityTab) {
-      lastTab = tab = d.communityTab;
+    if (d.communityTab && Object.hasOwn(views,d.communityTab)) {
+      lastTab = tab = d.communityTab as keyof typeof views;
       page = 0;
     }
     editing = d.communityEdit || '';

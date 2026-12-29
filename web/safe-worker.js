@@ -11,8 +11,8 @@ const hex = bytes => Array.from(bytes, n => n.toString(16).padStart(2, '0')).joi
 const exactHex = (value, bytes) => typeof value === 'string' &&
   value.length === bytes * 2 && /^[0-9a-f]+$/.test(value);
 const unpack = value => Uint8Array.from(value.match(/../g), x => parseInt(x, 16));
-const random = n => crypto.getRandomValues(new Uint8Array(n));
-const requireValue = valid => { if (!valid) throw Error('Invalid safe request'); };
+const random = (n) => crypto.getRandomValues(new Uint8Array(n));
+const requireValue = (valid) => { if (!valid) throw Error('Invalid safe request'); };
 
 function header(network, owner, key, salt, iv) {
   requireValue(exactHex(network, 32) && /^OTH[A-Za-z2-7]{58}$/.test(owner) &&

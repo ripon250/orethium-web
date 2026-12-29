@@ -1,14 +1,14 @@
 import type * as M from './models.js';
 import { find, isField } from './dom.js';
 const DAY=86_400_000;
-const esc = value => String(value ?? '').replace(/[&<>"']/g,ch=>({
+const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g,ch=>({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
-})[ch]);
-const localTime = at => new Date(at).toLocaleString('en-GB',{
+})[ch]!);
+const localTime = (at: number) => new Date(at).toLocaleString('en-GB',{
   day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'
 });
-const duration = ms => ms%DAY===0 ? ms/DAY+' d' : ms%60_000===0 ? ms/60_000+' min' : ms/1000+' s';
-const description = {
+const duration = (ms: number) => ms%DAY===0 ? ms/DAY+' d' : ms%60_000===0 ? ms/60_000+' min' : ms/1000+' s';
+const description:Record<string,string> = {
   shieldSend:'This reserves OTH now. Cancel before release time. After that, either party can sign to pay the fixed recipient.',
   shieldRelease:'Release the reserved OTH to the original recipient. Settlement is final.',
   shieldCancel:'Return the reserved OTH to the sender. The daily debit remains counted.',
@@ -21,7 +21,7 @@ const description = {
   shieldRetire:'Remove this standby key. A new nomination requires acceptance and a new waiting period.',
   shieldRecover:'Take control of the original address. All outgoing grants, approvals, sponsorships, contacts, guardians and standby roles on that account are cleared. Contact-only mode stays in effect if enabled.',
 };
-function shieldDetails(action,{state,money,kv,copied}) {
+function shieldDetails(action: M.Action,{state,money,kv,copied}: M.Studio) {
   const {type,id,mode} = action;
   const reason = type==='shieldTrusted' ? ({
     enable:'Only active contacts can receive direct transfers. Swaps, spending approvals and other indirect debits will be disabled.',
@@ -37,7 +37,7 @@ function shieldDetails(action,{state,money,kv,copied}) {
     (type==='shieldSend'?kv('Waiting period',esc(duration(action.delayMs))):'')+
     `<p class="hint instruction sh-explain">${esc(reason)}</p>`;
 }
-function shieldPage({state,head,a,from,wallet,signer,money,copied,icon}) {
+function shieldPage({state,head,a,from,wallet,signer,money,copied,icon}: M.UI<'head'|'a'|'money'|'copied'|'icon'>&{state:M.State;from:string;wallet:M.WalletKey|null;signer?:string}) {
   const now=Math.max(state.timestamp,Date.now()), account=state.accounts[from], policy=account?.shield;
   const contacts=Object.entries<number>(policy?.contacts ?? {}), active=contacts.filter(([,at])=>at<=now);
   const locked=policy?.restricted, nominee=policy?.standby, incident=policy?.incident;
@@ -46,16 +46,16 @@ function shieldPage({state,head,a,from,wallet,signer,money,copied,icon}) {
   const open=sends.filter(s=>s.status==='pending');
   const held=open.reduce((sum,s)=>sum+(s.from===from?s.amount:0),0);
   const assigned=Object.entries<M.LocalAccount>(state.accounts).filter(([,acc])=>signer && from===signer && acc.shield?.standby?.backup===signer);
-  const info=(text,flag=false)=>`<div class="sh-note${flag?' sh-alert':''}">${icon(flag?'triangle-alert':'badge-info',17)}<span>${text}</span></div>`;
-  const chip=(title,flag=false)=>`<small class="sh-chip${flag?' sh-wait':''}">${title}</small>`;
-  const address=(name,title)=>`<label>${title}<input type="text" name="${name}" required autocomplete="off" autocapitalize="off" class="address" spellcheck="false" maxlength="61" placeholder="OTH…"></label>`;
+  const info=(text: string,flag=false)=>`<div class="sh-note${flag?' sh-alert':''}">${icon(flag?'triangle-alert':'badge-info',17)}<span>${text}</span></div>`;
+  const chip=(title: string,flag=false)=>`<small class="sh-chip${flag?' sh-wait':''}">${title}</small>`;
+  const address=(name: string,title: string)=>`<label>${title}<input type="text" name="${name}" required autocomplete="off" autocapitalize="off" class="address" spellcheck="false" maxlength="61" placeholder="OTH…"></label>`;
   const openWallet=a('/wallet',from?'Unlock wallet':'Choose wallet','wallet','btn primary');
-  const action=(title,params,style='')=>wallet?`<button type="button" class="btn compact ${style}" data-shield-action="${esc(JSON.stringify(params))}">${title}${icon('arrow-right',15)}</button>`:'';
-  const submit=(text,primary=false)=>wallet?`<button type="submit" class="btn ${primary?'primary':'compact'}">${text}${icon('arrow-right',16)}</button>`:openWallet;
-  const section=(iconName,title,body)=>`<section class="panel sh-panel"><h2>${icon(iconName,21)}${title}</h2>${body}</section>`;
-  const row=(label,value,buttons='')=>`<div class="sh-row"><div><small>${label}</small>${value}</div><div class="sh-controls">${buttons}</div></div>`;
-  const metric=(name,value)=>`<div class="sh-metric"><small>${name}</small><strong>${value}</strong></div>`;
-  const healthItem=(title,value,url)=>`<a class="sh-check" href="${url}"><span><small>${title}</small><strong>${value}</strong></span>${icon('arrow-up-right',16)}</a>`;
+  const action=(title: string,params: M.Draft,style='')=>wallet?`<button type="button" class="btn compact ${style}" data-shield-action="${esc(JSON.stringify(params))}">${title}${icon('arrow-right',15)}</button>`:'';
+  const submit=(text: string,primary=false)=>wallet?`<button type="submit" class="btn ${primary?'primary':'compact'}">${text}${icon('arrow-right',16)}</button>`:openWallet;
+  const section=(iconName: string,title: string,body: string)=>`<section class="panel sh-panel"><h2>${icon(iconName,21)}${title}</h2>${body}</section>`;
+  const row=(label: string,value: unknown,buttons='')=>`<div class="sh-row"><div><small>${label}</small>${value}</div><div class="sh-controls">${buttons}</div></div>`;
+  const metric=(name: string,value: unknown)=>`<div class="sh-metric"><small>${name}</small><strong>${value}</strong></div>`;
+  const healthItem=(title: string,value: string,url: string)=>`<a class="sh-check" href="${url}"><span><small>${title}</small><strong>${value}</strong></span>${icon('arrow-up-right',16)}</a>`;
   const grants=Object.values<M.Grant>(state.grants??{}).filter(g=>g.owner===from&&!g.revoked&&g.expiresAt>now);
   const fees=Object.values<M.Sponsorship>(state.sponsorships??{}).filter(g=>g.sponsor===from&&!g.revoked&&g.expiresAt>now&&g.limit>g.spent);
   const allowances=Object.values<M.Token>(state.tokens??{}).flatMap(t=>Object.entries<M.Allowance>(t.allowances?.[from]??{})
@@ -73,8 +73,8 @@ function shieldPage({state,head,a,from,wallet,signer,money,copied,icon}) {
     <h2>${icon('activity',21)}Wallet health</h2>
     <div class="sh-review">
       ${healthItem('Daily spending cap',!from?'Choose wallet':account?.dailyLimit?money(account.dailyLimit)+' OTH':'No cap','/security')}
-      ${healthItem('Guardian recovery',!from?'Choose wallet':account?.threshold?account.threshold+' of '+account.guardians.length:'No guardians','/security')}
-      ${healthItem('Standby key',!from?'Choose wallet':incident?'Used':nominee?.readyAt<=now&&nominee?.readyAt!=null?'Enrolled':nominee?'Pending':'Not set','#sh-standby')}
+      ${healthItem('Guardian recovery',!from?'Choose wallet':account?.threshold?account.threshold+' of '+(account.guardians?.length??0):'No guardians','/security')}
+      ${healthItem('Standby key',!from?'Choose wallet':incident?'Used':nominee?.readyAt!=null&&nominee.readyAt<=now?'Enrolled':nominee?'Pending':'Not set','#sh-standby')}
       ${healthItem('Address protection',!from?'Choose wallet':locked?'Trusted only':'Optional','#sh-contacts')}
       ${healthItem('Recovery backup','Check offline','/wallet')}
     </div>
@@ -98,7 +98,7 @@ function shieldPage({state,head,a,from,wallet,signer,money,copied,icon}) {
     const actionBtn=waiting && ready ? action('Release',{type:'shieldRelease',id:s.id},'primary') :
       waiting && mine ? action('Cancel send',{type:'shieldCancel',id:s.id}) : '';
     return `<article class="sh-record">${row(mine?'To':'From',copied(mine?s.to:s.from,8),chip(waiting?ready?'Ready':'Reserved':esc(s.status),waiting&&!ready))}
-      <strong>${money(s.amount)} OTH</strong><small>${waiting?'Releases after':'Settled'} · ${esc(localTime(waiting?s.releaseAt:s.settledAt))}</small>
+      <strong>${money(s.amount)} OTH</strong><small>${waiting?'Releases after':'Settled'} · ${esc(localTime(waiting?s.releaseAt:s.settledAt!))}</small>
       <div class="sh-controls">${actionBtn}${a('/explorer/tx/'+esc(s.settlement??s.id),'Receipt','arrow-up-right','textlink')}</div></article>`;
   }).join('');
   const exit=policy?.exit;
@@ -113,7 +113,7 @@ function shieldPage({state,head,a,from,wallet,signer,money,copied,icon}) {
     <form data-shield-form="shieldAdd">${address('to','New trusted address')}${submit('Review contact')}</form>
     ${contacts.map(([to,ready])=>row(ready<=now?'Active':'Ready '+esc(localTime(ready)),copied(to,9),action('Remove',{type:'shieldRemove',to}))).join('')}
     ${info('Anyone can view saved addresses. Existing reserved payments and funded contracts keep their original settlement terms.')}`;
-  function cue(nom,inc) {
+  function cue(nom: M.Nomination,inc?: M.Incident) {
     if (inc) return now>=inc.endsAt ? 'Expired · Retire to reset' :
       inc.vetoed ? 'Vetoed · Ends '+esc(localTime(inc.endsAt)) :
       'Handover '+esc(localTime(inc.claimAt))+' — '+esc(localTime(inc.endsAt));
@@ -127,7 +127,8 @@ function shieldPage({state,head,a,from,wallet,signer,money,copied,icon}) {
     `<form data-shield-form="shieldNominate">${address('backup','Standby wallet')}${submit('Review nomination')}</form>`}
     ${info('The standby key can suspend this account once for 48 hours. It can take control during the second day unless you veto before handover. A veto keeps payments suspended until expiry.',true)}
     ${assigned.map(([owner,acc])=>{
-      const {standby:n,incident:i}=acc.shield;
+      const {standby:n,incident:i}=acc.shield!;
+      if(!n)return '';
       let cmd;
       if (i && !i.vetoed && now>=i.claimAt && now<i.endsAt) cmd=action('Claim control',{type:'shieldRecover',id:i.id,owner},'primary');
       if (!i && n.readyAt===null && now<n.createdAt+DAY) cmd=action('Accept role',{type:'shieldEnroll',id:n.id,owner});
@@ -150,18 +151,18 @@ function shieldPage({state,head,a,from,wallet,signer,money,copied,icon}) {
     </div>${health}<div class="sh-footer">${info('Times use your device as a preview. Validators check the actual block time. Refresh when a waiting period ends.')}
       <button type="button" data-shield-refresh class="btn compact">Refresh status ${icon('arrow-right',15)}</button></div></div>`;
 }
-function mountShield({review,units,notify,validAddress,refreshView}) {
+function mountShield({review,units,notify,validAddress,refreshView}: M.Studio&{refreshView:()=>void}) {
   const root=find(document, '#shieldDesk', HTMLElement);
   if(!root) return;
   root.onchange=e=>{
     const input=e.target;
     if(!isField(input)||!input.form)return;
-    if(input.matches('[data-shield-choose]')) find(input.form,'[name=to]',HTMLInputElement).value=input.value;
+    if(input.matches('[data-shield-choose]')) find(input.form,'[name=to]',HTMLInputElement)!.value=input.value;
     if(input.name==='delayMs') {
-      const custom=input.value==='custom', secs=find(input.form,'[name=seconds]',HTMLInputElement);
+      const custom=input.value==='custom', secs=find(input.form,'[name=seconds]',HTMLInputElement)!;
       secs.disabled=!custom;
       secs.required=custom;
-      secs.closest('label').hidden=!custom;
+      secs.closest('label')!.hidden=!custom;
     }
   };
   root.onsubmit=e=>{
@@ -169,7 +170,7 @@ function mountShield({review,units,notify,validAddress,refreshView}) {
     e.preventDefault();
     e.stopPropagation();
     try {
-      const form=e.target, d=new FormData(form), type=form.dataset.shieldForm;
+      const form=e.target, d=new FormData(form), type=form.dataset.shieldForm!;
       const field=type==='shieldNominate'?'backup':'to';
       const target=String(d.get(field)).trim();
       if(!validAddress(target)) throw Error('Check the address and its exact capitalization.');
@@ -181,14 +182,14 @@ function mountShield({review,units,notify,validAddress,refreshView}) {
         return review({type,to:target,amount,delayMs});
       }
       review({type,[field]:target});
-    } catch(err) {notify(err.message,true);}
+    } catch(err) {notify((err instanceof Error ? err.message : String(err)),true);}
   };
   root.onclick=e=>{
     if (!(e.target instanceof Element)) return;
     const button=e.target.closest('button[data-shield-action]');
     if(button instanceof HTMLButtonElement) {
-      try { review(JSON.parse(button.dataset.shieldAction)); }
-      catch(err) { notify(err.message,true); }
+      try { review(JSON.parse(button.dataset.shieldAction!)); }
+      catch(err) { notify((err instanceof Error ? err.message : String(err)),true); }
     }
     if(e.target.closest('[data-shield-refresh]')) {
       if (refreshView) refreshView();

@@ -1,11 +1,12 @@
+import type * as M from './models.js';
 import { find, findAll } from './dom.js';
 import {loginStatement} from './proof-format.js';
-let session;
+let session: {session:string;expiresAt:number;address:string}|undefined;
 export function signOut(rpc:(path:string,body:object)=>Promise<unknown>){
   if(session)rpc('auth/logout',{session:session.session}).catch(()=>{});
   session=undefined;
 }
-export function identityPage({head,panel,kv,esc,copied,a,wallet,state}){
+export function identityPage({head,panel,kv,esc,copied,a,wallet,state}: M.Studio){
   return head('Wallet security','Sign in with OTH','Confirm control of an unlocked hybrid key without sending funds or sharing your private key.')+
     '<div class="split">'+panel('fingerprint','Identity check',
     kv('Site',esc(location.origin))+kv('Network',copied(state.network,10))+
@@ -16,11 +17,11 @@ export function identityPage({head,panel,kv,esc,copied,a,wallet,state}){
       '<p>This identifies the key on this device. A rotated account, legal name or right to spend requires separate checks.</p>'+
       '<div class="actions">'+a('/media','Sign a statement or file','arrow-up-right','textlink')+a('/developers/identity','API example','book-open','textlink')+'</div>')+'</div>';
 }
-export function mountIdentity({rpc,esc,kv,copied,state,wallet,login,live}){
-  const el=find(document, '#identity-check', HTMLElement);
+export function mountIdentity({rpc,esc,kv,copied,state,wallet,login,live}: M.Studio&{login:(challenge:unknown)=>Promise<unknown>;live:()=>boolean}){
+  const el=find(document, '#identity-check', HTMLElement)!;
   if(!el||!wallet)return;
-  const button=(key,label,primary='')=>`<button type="button" data-identity="${key}" class="btn ${primary}">${label}</button>`;
-  let challenge;
+  const button=(key: string,label: string,primary='')=>`<button type="button" data-identity="${key}" class="btn ${primary}">${label}</button>`;
+  let challenge: M.Challenge|null;
   function draw(message=''){
     if(!el.isConnected)return;
     if(session&&session.expiresAt<=Date.now())session=undefined;
@@ -58,12 +59,12 @@ export function mountIdentity({rpc,esc,kv,copied,state,wallet,login,live}){
         if(!live()||!el.isConnected){await rpc('auth/logout',{session:result.session});return}
         session=result;
       }
-      if(action==='check')await rpc('auth/session',{session:checkedSession.session});
+      if(action==='check')await rpc('auth/session',{session:checkedSession!.session});
       draw(action==='check'?'Session verified.':'');
     }catch(e){
       if(action==='check'&&session===checkedSession)signOut(rpc);
       challenge=null;
-      draw(e.message);
+      draw((e instanceof Error ? e.message : String(e)));
     }
   };
 }

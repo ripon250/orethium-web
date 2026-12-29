@@ -10,10 +10,10 @@ const socials = [
   ['discord','Discord','discord.gg/invite','messages-square']
 ];
 const domains = {x:['x.com','twitter.com'],telegram:['t.me','telegram.me'],discord:['discord.com','discord.gg']};
-const esc = value=>String(value??'').replace(/[&<>"']/g, c=>({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+const esc = (value)=>String(value??'').replace(/[&<>"']/g, c=>({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
 const drafts = new Map();
 const active = new WeakMap();
-export const rateText = bps=>Number((Number(bps||0)/100).toFixed(2))+'%';
+export const rateText = (bps)=>Number((Number(bps||0)/100).toFixed(2))+'%';
 
 function webLink(field,raw){
   if(!raw.trim())return '';
@@ -23,7 +23,7 @@ function webLink(field,raw){
   if(!/^[a-z]+:/i.test(value))value='https://'+value;
   if(!/^https:\/\/[!-~]+$/i.test(value) || /["'<>\x60\\]/.test(value) || /%(?![a-f0-9]{2})/i.test(value))invalid();
   let u;
-  try{u=new URL(value)}catch{invalid()}
+  try{u=new URL(value)}catch{return invalid()}
   if(!u.hostname.includes('.')||u.username||u.password||u.port||u.href.length>240||!/\.[a-z]{2,63}$/.test(u.hostname) ||
     u.hostname.split('.').some(x=>!/^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?$/.test(x)))invalid();
   if(domains[field]&&(!domains[field].includes(u.hostname.replace(/^www\./,'')) || !/^\/[^/]+/.test(u.pathname)))invalid();
@@ -100,6 +100,7 @@ async function raster(file,kind) {
     for(const size of (banner?[1200,960,768,576,384]:[384,288,224,160,112])){
       canvas.width=size;canvas.height=size/ratio;
       const c=canvas.getContext('2d');
+      if(!c)throw Error('Canvas unavailable.');
       c.imageSmoothingQuality='high';
       c.drawImage(bmp,(bmp.width-w)/2,(bmp.height-h)/2,w,h,0,0,size,size/ratio);
       for(const quality of [.92,.78,.6]){
@@ -129,7 +130,7 @@ export function clearStudio(key){drafts.delete(key)}
 export function mountStudio(){
   const f=find(document, '#studioForm', HTMLFormElement);
   if(!f)return;
-  const key=f.dataset.op,root=f.closest('.artboard'),el=s=>root.querySelector(s);
+  const key=f.dataset.op,root=f.closest('.artboard'),el=(s)=>root.querySelector(s);
   const d=drafts.get(key)||{images:{},values:{},waiting:new Map()};
   drafts.set(key,d);active.set(f,d);
   for(const [k,v] of Object.entries(d.values)){
@@ -161,19 +162,19 @@ export function mountStudio(){
   const update=()=>{err.textContent='';refresh()};
   for(const box of findAll(f, '[data-upload]', HTMLElement)){
     const k=box.dataset.upload,input=box.querySelector('input');
-    const load=async file=>{
+    const load=async (file)=>{
       if(!file)return;
       const tag=Symbol();d.waiting.set(k,tag);update();
       try{
         const value=await raster(file,k);
         if(d.waiting.get(k)===tag)d.images[k]=value;
-      }catch(error){if(d.waiting.get(k)===tag){err.textContent=error.message;box.querySelector('input').focus()}}
+      }catch(error){if(d.waiting.get(k)===tag){err.textContent=(error instanceof Error ? error.message : String(error));box.querySelector('input').focus()}}
       finally{if(d.waiting.get(k)===tag)d.waiting.delete(k);input.value='';d.repaint()}
     };
     input.onchange=()=>load(input.files[0]);
     box.ondragover=e=>{e.preventDefault();box.classList.add('dragging')};
     box.ondragleave=()=>box.classList.remove('dragging');
-    box.ondrop=e=>{e.preventDefault();box.classList.remove('dragging');load(e.dataTransfer.files[0])};
+    box.ondrop=e=>{e.preventDefault();box.classList.remove('dragging');if(e.dataTransfer)load(e.dataTransfer.files[0])};
     el(`[data-remove="${k}"]`).onclick=()=>{delete d.images[k];d.waiting.delete(k);update()};
   }
   for(const btn of findAll(f, '[data-pct]', HTMLButtonElement))btn.onclick=()=>{find(f,'[name=creatorRate]',HTMLInputElement).value=btn.dataset.pct;update()};
@@ -185,7 +186,7 @@ export function mountStudio(){
 
 export function swapEstimate(pool,side,input,slip) {
   const buy=side==='buy',rate=BigInt(creatorFeeMilliPct(pool));
-  const charge=n=>Number(BigInt(n)*rate/100000n);
+  const charge=(n)=>Number(BigInt(n)*rate/100000n);
   const net=BigInt(buy?input-charge(input):input)*9970n;
   const gross=Number(BigInt(buy?pool.token:pool.oth)*net/(BigInt(buy?pool.oth:pool.token)*10000n+net));
   const creatorFee=charge(buy?input:gross);

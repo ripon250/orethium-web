@@ -13,8 +13,8 @@ const mimeExtensions = new Map([
   ['image/webp','webp'], ['video/mp4','mp4'], ['video/webm','webm']
 ]);
 const proofFileLimit = 16 * 1024 * 1024;
-const byteSize = n => n < 1024 ? n + ' B' : n < 1048576 ? +(n/1024).toFixed(1)+' KiB' : +(n/1048576).toFixed(2)+' MiB';
-const validID = id => /^[A-F0-9]{64}$/.test(id);
+const byteSize = (n) => n < 1024 ? n + ' B' : n < 1048576 ? +(n/1024).toFixed(1)+' KiB' : +(n/1048576).toFixed(2)+' MiB';
+const validID = (id) => /^[A-F0-9]{64}$/.test(id);
 const checked = (condition,message) => { if(!condition) throw Error(message); };
 const exact = (ctx,s) => `<bdi class="md-exact">${ctx.esc(s)}</bdi>`;
 const modes = [['post','radio','Publish'],['sign','fingerprint','Sign proof'],['verify','shield-check','Verify proof']];
@@ -151,7 +151,7 @@ function mediaURL(root,dispose) {
     if(!root.isConnected){release();dispose();observer.disconnect();}
   });
   observer.observe(document.querySelector('#main'),{childList:true});
-  return blob=>{
+  return (blob)=>{
     release();
     if(blob && root.isConnected) {
       const objectURL = URL.createObjectURL(blob);
@@ -200,14 +200,15 @@ function publicationFeed(root,ctx) {
     more.hidden=results.length<=limit;
   }
   const mine=root.querySelector('#md-mine');
-  filter.oninput=()=>{
+  const updateFilter=()=>{
     if(mine)mine.textContent=filter.value===ctx.me?'Show all posts':'My posts and tags';
     limit=5;
     draw();
   };
+  filter.oninput=updateFilter;
   if(mine) mine.onclick=()=>{
     filter.value=filter.value===ctx.me?'':ctx.me;
-    filter.oninput();
+    updateFilter();
   };
   more.onclick=()=>{limit+=5;draw()};
   draw();
@@ -265,7 +266,7 @@ async function readPublication(root,ctx,localURL) {
     </div>`;
     fallbackPreview(target);
   } catch(err) {
-    if(root.isConnected)target.innerHTML=`<div class="panel"><div class="md-error" role="alert">${esc(err.message)}</div><p class="md-note">The content has been withheld.</p></div>`;
+    if(root.isConnected)target.innerHTML=`<div class="panel"><div class="md-error" role="alert">${esc((err instanceof Error ? err.message : String(err)))}</div><p class="md-note">The content has been withheld.</p></div>`;
   }
 }
 function proofFields(ctx,{message,address,origin,network,file}) {
@@ -285,7 +286,7 @@ function guardForm(form,handler) {
     error.textContent='';
     button.disabled=true;
     try {await handler(form.elements)}
-    catch(err) {error.textContent=err.message||'Could not complete this request.'}
+    catch(err) {error.textContent=(err instanceof Error ? err.message : String(err))||'Could not complete this request.'}
     finally {button.disabled=false}
   };
 }
@@ -332,7 +333,7 @@ function proofs(root,ctx) {
       signed.hidden=false;
       download();
       dialog.close();
-    }catch(err){issue.textContent=err.message}
+    }catch(err){issue.textContent=(err instanceof Error ? err.message : String(err))}
     finally {
       confirm.disabled=false;
       cancel.forEach(el=>{ el.disabled=false; });
@@ -434,7 +435,7 @@ export function mountMedia(ctx) {
       '<h3 data-md-title class="md-exact"></h3><p data-md-caption class="md-exact"></p><p id="md-placeholder"></p>';
     preview.querySelector('#md-placeholder').textContent=kind==='text'?'Start typing to preview your message.':'Choose a file to preview it here.';
     if(kind!=='text'&&file){
-      if(file.size>0 && file.size<=spec.limit && spec.type.split(',').includes(file.type)){
+      if(file.size>0 && file.size<=(spec.limit??0) && spec.type.split(',').includes(file.type)){
         const media=kind==='image'?document.createElement('img'):document.createElement('video');
         media.className='md-picture';
         if(media instanceof HTMLImageElement)media.alt='Local image preview';
@@ -503,7 +504,7 @@ export function mountMedia(ctx) {
     const input={kind,title:fields.title.value,caption:caption.value,
       recipient:fields.recipient.value.trim(),file:asset.files[0]||null};
     checked(!input.recipient || validAddress(input.recipient),'Check the recipient address and capitalization.');
-    const action=await buildPublication(input);
+    const action=await buildPublication({...input,recipient:input.recipient});
     if(!root.isConnected || revision!==before || mode!=='post')return;
     ctx.review(action);
   });

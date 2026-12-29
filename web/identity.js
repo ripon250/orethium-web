@@ -63,7 +63,7 @@ export function mountIdentity({rpc,esc,kv,copied,state,wallet,login,live}){
     }catch(e){
       if(action==='check'&&session===checkedSession)signOut(rpc);
       challenge=null;
-      draw(e.message);
+      draw((e instanceof Error ? e.message : String(e)));
     }
   };
 }

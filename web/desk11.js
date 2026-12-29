@@ -9,19 +9,19 @@ const amount=(n,label)=>field(n,label,'inputmode="decimal" placeholder="0.000000
 const card=(ctx,ico,title,body)=>`<article><h2>${ctx.icon(ico,18)}${title}</h2>${body}</article>`;
 const pair=(first,second)=>`<div class="pair11">${first}${second}</div>`;
 const choose=(key,label,values)=>`<label>${label}<select name="${key}">${values.map(x=>'<option>'+x+'</option>').join('')}</select></label>`;
-const now=s=>Math.max(Date.now(),s.timestamp);
-const symbolFor=s=>{
-  const raw=new URLSearchParams(location.search).get('market');
+const now=(s)=>Math.max(Date.now(),s.timestamp);
+const symbolFor=(s)=>{
+  const raw=new URLSearchParams(location.search).get('market')??'';
   return Object.hasOwn(s.pools,raw)?raw:Object.keys(s.pools).sort()[0];
 };
-const withinMarketLimit=n=>Number.isSafeInteger(n)&&n>0&&n<=1_000_000_000_000_000;
+const withinMarketLimit=(n)=>Number.isSafeInteger(n)&&n>0&&n<=1_000_000_000_000_000;
 const unlocked=(pool,me)=>(pool.positions?.balances[me]??(me===pool.owner?1_000_000:0))-(me===pool.owner?1_000_000:0);
 export const liquidityQuote=(pool,n,add,me)=>{
   if(!Number.isSafeInteger(n)||n<1)throw Error('Use positive whole position units');
   const denominator=BigInt(pool.positions?.total??1000000);
   if(add&&!Number.isSafeInteger(Number(denominator)+n))throw Error('Position exceeds total unit limit');
   if(!add&&n>unlocked(pool,me))throw Error('Insufficient unlocked liquidity');
-  const part=reserve=>Number((BigInt(reserve)*BigInt(n)+(add?denominator-1n:0n))/denominator);
+  const part=(reserve)=>Number((BigInt(reserve)*BigInt(n)+(add?denominator-1n:0n))/denominator);
   const token=part(pool.token),oth=part(pool.oth);
   if(!withinMarketLimit(token)||!withinMarketLimit(oth))throw Error('Choose a different position size');
   return {token,oth};
@@ -41,7 +41,7 @@ function trading(ctx,key,symbol=symbolFor(ctx.state)){
        '<output id="position-cost"></output><p>The original million units stay locked. Deposits round up and withdrawals round down. Signed amounts limit both assets for one minute. Pool prices can change.</p>','Review position')));
   }
   const orders=Object.entries(s.limitOrders??{}).filter(([,o])=>o.symbol===symbol);
-  const book=side=>{
+  const book=(side)=>{
     const rows=orders.filter(([,o])=>o.side===side).sort((a,b)=>{
       const delta=BigInt(a[1].oth)*BigInt(b[1].token)-BigInt(b[1].oth)*BigInt(a[1].token);
       return delta===0n?a[1].height-b[1].height:(delta>0n?1:-1)*(side==='buy'?-1:1);
@@ -82,7 +82,7 @@ function decisions(ctx){
 }
 function checkout(ctx){
   const {me,esc,a}=ctx;
-  const merchant=label=>'<label>'+label+'<textarea rows="3" class="case11" name="recipient" maxlength="61" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="OTH…">'+esc(me)+'</textarea></label>';
+  const merchant=(label)=>'<label>'+label+'<textarea rows="3" class="case11" name="recipient" maxlength="61" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="OTH…">'+esc(me)+'</textarea></label>';
   return pair(card(ctx,'shopping-bag','Checkout counter',form('counter',
     merchant('Settlement wallet')+
     field('reference','Order reference','maxlength="48" placeholder="Order 1001"')+
@@ -159,7 +159,7 @@ export function mountDesk(ctx,key){
         if(type==='statement'){
           const account=v.recipient.trim();
           if(!validAddress(account))throw Error('Check the merchant address');
-          const rows=(await rpc('gateway?recipient='+account)).filter(x=>v.scope==='All'||x.status===v.scope.toLowerCase());
+          const rows=(await rpc('gateway?recipient='+account)).filter((x)=>v.scope==='All'||x.status===v.scope.toLowerCase());
           const {packet,secret}=await lockStatement({network:s.network,account,rows});
           if(!current())return;
           root.querySelector('#export-key').textContent='Save this viewing key before leaving · '+secret;
@@ -188,6 +188,7 @@ export function mountDesk(ctx,key){
     if (!(e.target instanceof Element)) return;
     const b=e.target.closest('[data-task]');if(!(b instanceof HTMLButtonElement))return;
     const {task:type,id}=b.dataset;
+    if(!type||!id)return;
     try{
       if(type==='fillOrder'){
         const order=s.limitOrders?.[id];
@@ -200,7 +201,7 @@ export function mountDesk(ctx,key){
   };
   // Refresh the live book and the quote used for the next review as a pair.
   // Never replace an in-progress trade form or the checkout's viewing key.
-  return next=>{
+  return (next)=>{
     if(!root.isConnected)return false;
     if(key==='checkout')return true;
     const fresh=document.createElement('template');

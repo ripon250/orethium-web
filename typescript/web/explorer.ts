@@ -1,3 +1,6 @@
+type Explorer = M.UI<'esc'|'kv'|'money'|'num'|'copied'|'cut'|'pretty'|'actionDetails'|'transactions'> & {state:M.State};
+type Listing<T> = {name:string;items:T[];fields:string[];cells:(row:T,index:number)=>unknown[];
+  columns:string[];exportRow:(row:T,index:number)=>unknown[];options?:string;placeholder?:string;none?:string;ico?:string};
 import type * as M from './models.js';
 import { find, findAll, textFields } from './dom.js';
 import { tokenMarkets, tokenHolders, tokenActivity } from './markets.js';
@@ -8,28 +11,28 @@ import { payoutCredit, payoutTotal } from './payments.js';
 import { icon } from './icons.js';
 import { validAddress } from './crypto.js';
 
-const paths={overview:'Overview',tokens:'Created tokens',popular:'Popular',blocks:'Blocks',transactions:'Transactions',accounts:'Accounts',watchlist:'Watchlist'};
-const keyFor = state => 'oth.explorer.stars.'+state.network;
-function readStars(state) {
+const paths:Record<string,string>={overview:'Overview',tokens:'Created tokens',popular:'Popular',blocks:'Blocks',transactions:'Transactions',accounts:'Accounts',watchlist:'Watchlist'};
+const keyFor = (state: M.State) => 'oth.explorer.stars.'+state.network;
+function readStars(state: M.State) {
   try{
     const saved=JSON.parse(localStorage.getItem(keyFor(state))||'[]');
-    return new Set(saved.filter(v=>typeof v==='string'&&Object.hasOwn(state.tokens,v)));
-  }catch{return new Set()}
+    return new Set<string>(saved.filter((v: unknown)=>typeof v==='string'&&Object.hasOwn(state.tokens,v)));
+  }catch{return new Set<string>()}
 }
-function star(symbol,stars){
+function star(symbol: string,stars: Set<string>){
   const active=stars.has(symbol),text=(active?'Remove ':'Watch ')+symbol+(active?' from watchlist':'');
   return `<button class="ex-star" type="button" data-ex-watch="${symbol}" aria-label="${text}" title="${text}" aria-pressed="${active}"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="m12 2 3.1 6.5L22 9.6l-5 5 1.2 7L12 18.2l-6.2 3.4L7 14.6l-5-5 6.9-1.1Z" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7"/></svg></button>`;
 }
-const shortDate = ts => ts ? new Date(ts).toLocaleString('en-GB',{month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}) : 'Genesis';
-const iso = ts => ts ? new Date(ts).toISOString() : '';
-const pct = value => value>0&&value<.0001?'&lt;0.0001%':Number(value.toFixed(4))+'%';
-const rate = x => x===null?'—':x.toLocaleString('en-US',{maximumSignificantDigits:7});
-const route = (type,id='')=>'/explorer'+(type==='overview'?'':'/'+type)+(id?'/'+encodeURIComponent(id):'');
-const oth=n=>atomic(n)+' OTH';
-const compare=(a,b)=>a<b?-1:a>b?1:0;
-const currentPage = query => Math.max(1,parseInt(query.get('page'),10)||1);
-const pageSize=query=>[10,25,50,100].includes(Number(query.get('size')))?Number(query.get('size')):10;
-function href(params,changes){
+const shortDate = (ts: number) => ts ? new Date(ts).toLocaleString('en-GB',{month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}) : 'Genesis';
+const iso = (ts: number) => ts ? new Date(ts).toISOString() : '';
+const pct = (value: number) => value>0&&value<.0001?'&lt;0.0001%':Number(value.toFixed(4))+'%';
+const rate = (x: number|null) => x===null?'—':x.toLocaleString('en-US',{maximumSignificantDigits:7});
+const route = (type: string,id='')=>'/explorer'+(type==='overview'?'':'/'+type)+(id?'/'+encodeURIComponent(id):'');
+const oth=(n: number|string)=>atomic(n)+' OTH';
+const compare=(a: string|number|bigint,b: string|number|bigint)=>a<b?-1:a>b?1:0;
+const currentPage = (query: URLSearchParams) => Math.max(1,parseInt(query.get('page')??'',10)||1);
+const pageSize=(query: URLSearchParams)=>[10,25,50,100].includes(Number(query.get('size')))?Number(query.get('size')):10;
+function href(params: URLSearchParams,changes: Record<string,string|number>){
   const q=new URLSearchParams(params);
   for(const [key,value] of Object.entries<string|number>(changes)){
     if(value===''||value==null||key==='page'&&value===1)q.delete(key);
@@ -37,7 +40,7 @@ function href(params,changes){
   }
   return location.pathname+(q.size?'?'+q.toString():'');
 }
-function csvCell(item){
+function csvCell(item: unknown){
   let text=String(item??'');
   // Spreadsheets can skip whitespace and C0 controls before a formula marker.
   let start=0;
@@ -45,7 +48,7 @@ function csvCell(item){
   if(/^[\t\r\n]/.test(text)||/^[=+\-@]/.test(text.slice(start)))text="'"+text;
   return '"'+text.replace(/"/g,'""')+'"';
 }
-function exportCsv(title,cells) {
+function exportCsv(title: string,cells: unknown[][]) {
   const url=URL.createObjectURL(new Blob(['\uFEFF',cells.map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'}));
   const anchor=document.createElement('a');
   anchor.href=url;
@@ -53,30 +56,30 @@ function exportCsv(title,cells) {
   anchor.click();
   setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
-function chart(values,label,style){
+function chart(values: number[],label: string,style: string){
   if(values.length<2)return '';
   const min=Math.min(...values),max=Math.max(...values);
   const points=values.map((v,i)=>`${i*480/(values.length-1)},${max===min?43:76-(v-min)*68/(max-min)}`).join(' ');
   return `<svg class="ex-chart ${style}" viewBox="0 0 480 86" preserveAspectRatio="none" role="img" aria-label="${label}"><defs><linearGradient id="ex-fill-${style}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".3"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path stroke="currentColor" opacity=".18" fill="none" d="M0 9H480M0 43H480M0 76H480" stroke-dasharray="3 4"/><polygon points="0,86 ${points} 480,86" fill="url(#ex-fill-${style})"/><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
-function renderExplorer(ctx) {
+function renderExplorer(ctx: Explorer) {
   const {state,esc,kv,money,num,copied,cut,pretty,actionDetails,transactions}=ctx;
   const [, , type='overview',id='']=location.pathname.replace(/\/$/,'').split('/');
   const params=new URLSearchParams(location.search),active=({block:'blocks',tx:'transactions',account:'accounts',token:'tokens'})[type]||type;
   const pruned=state.readOnly&&state.pruned;
   const stars=readStars(state),blocks=state.blocks,all=transactions(),rows=tokenMarkets(state,pruned?[]:state.blocks);
   const seats=state.validatorKeys?.length??state.validatorCount??4;
-  const popular=rows.filter(r=>r.popularityRank).sort((a,b)=>a.popularityRank-b.popularityRank);
-  const ledger=blocks.at(-1);
-  const link=(url,text,cls='ex-link')=>`<a class="${cls}" href="${esc(url)}">${text}</a>`;
-  const acct=address=>link(route('account',address),cut(address,7),'ex-link address');
-  const txLink=txid=>link(route('tx',txid),cut(txid,8));
-  const height=n=>link(route('block',String(n)),'#'+num(n));
-  const more=(dest,name='View all')=>link(dest,name+icon('arrow-up-right',14),'ex-link ex-go');
-  const wrapper=(title,content,extra='',symbol='activity',cls='')=>`<section class="ex-card ${cls}"><div class="ex-title"><h2>${icon(symbol,19)}${title}</h2>${extra}</div>${content}</section>`;
-  const notice=(title,body='')=>`<div class="ex-empty">${icon('scan-search',27)}<b>${title}</b>${body}</div>`;
-  const tile=(name,value,sub='',ico='')=>`<div class="ex-stat"><small>${ico?icon(ico,15):''}${name}</small><b>${value}</b>${sub?`<span>${sub}</span>`:''}</div>`;
-  const tokenLabel=r=>link(route('token',r.symbol),`${tokenLogo(state.tokens[r.symbol],true)}<span><b>${esc(r.symbol)}</b><small>${esc(r.name)}</small></span>`,'ex-asset');
+  const popular=rows.filter(r=>r.popularityRank).sort((a,b)=>a.popularityRank!-b.popularityRank!);
+  const ledger=blocks.at(-1)!;
+  const link=(url: string,text: string,cls='ex-link')=>`<a class="${cls}" href="${esc(url)}">${text}</a>`;
+  const acct=(address: string)=>link(route('account',address),cut(address,7),'ex-link address');
+  const txLink=(txid: string)=>link(route('tx',txid),cut(txid,8));
+  const height=(n: number)=>link(route('block',String(n)),'#'+num(n));
+  const more=(dest: string,name='View all')=>link(dest,name+icon('arrow-up-right',14),'ex-link ex-go');
+  const wrapper=(title: string,content: string,extra='',symbol='activity',cls='')=>`<section class="ex-card ${cls}"><div class="ex-title"><h2>${icon(symbol,19)}${title}</h2>${extra}</div>${content}</section>`;
+  const notice=(title: string,body='')=>`<div class="ex-empty">${icon('scan-search',27)}<b>${title}</b>${body}</div>`;
+  const tile=(name: string,value: unknown,sub='',ico='')=>`<div class="ex-stat"><small>${ico?icon(ico,15):''}${name}</small><b>${value}</b>${sub?`<span>${sub}</span>`:''}</div>`;
+  const tokenLabel=(r: Pick<M.Token,'name'|'symbol'>)=>link(route('token',r.symbol),`${tokenLogo(state.tokens[r.symbol],true)}<span><b>${esc(r.symbol)}</b><small>${esc(r.name)}</small></span>`,'ex-asset');
   const recent=pruned?blocks.slice(1):blocks;
   const chartRows=recent.slice(-36);
   const nav=`<nav class="ex-nav" aria-label="Explorer sections">${Object.entries(paths).map(([path,name])=>`<a href="${route(path)}"${path===active?' aria-current="page"':''}>${name}${path==='watchlist'?` <span data-ex-star-count>${stars.size}</span>`:''}</a>`).join('')}</nav>`;
@@ -86,16 +89,16 @@ function renderExplorer(ctx) {
   const top=`<div class="ex-header"><div><span class="ex-marker">${icon('scan',17)}Orethium · ${scope}</span><h1>Explorer</h1></div>${search}</div>${nav}${windowNotice}`;
   const noRecord=()=>notice('Record not found',more('/explorer','Back to explorer'));
   const query=(params.get('q')||'').slice(0,96).trim();
-  const filter=items=>items.filter(item=>item!=null).join(' ').toLowerCase().includes(query.toLowerCase());
-  const tabbar=(tabs,current)=>`<nav class="ex-nav ex-sub" aria-label="Detail sections">${tabs.map(([key,title])=>`<a href="${esc(href(params,{tab:key,q:'',page:1,kind:'',sort:''}))}"${key===current?' aria-current="page"':''}>${title}</a>`).join('')}</nav>`;
-  const choice=(name,label,options,value)=>`<label class="ex-choice"><span>${label}</span><select name="${name}" aria-label="${label}">${options.map(([id,title])=>`<option value="${esc(id)}"${String(value)===String(id)?' selected':''}>${esc(title)}</option>`).join('')}</select></label>`;
-  const table=(labels,data)=>`<table class="ex-table"><thead><tr>${labels.map(x=>`<th scope="col">${esc(x)}</th>`).join('')}</tr></thead><tbody>${data.map(row=>`<tr>${row.map((cell,i)=>`<td data-label="${esc(labels[i])}">${cell}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const filter=(items: unknown[])=>items.filter(item=>item!=null).join(' ').toLowerCase().includes(query.toLowerCase());
+  const tabbar=(tabs: string[][],current: string)=>`<nav class="ex-nav ex-sub" aria-label="Detail sections">${tabs.map(([key,title])=>`<a href="${esc(href(params,{tab:key,q:'',page:1,kind:'',sort:''}))}"${key===current?' aria-current="page"':''}>${title}</a>`).join('')}</nav>`;
+  const choice=(name: string,label: string,options: (string|number)[][],value: string|number)=>`<label class="ex-choice"><span>${label}</span><select name="${name}" aria-label="${label}">${options.map(([id,title])=>`<option value="${esc(id)}"${String(value)===String(id)?' selected':''}>${esc(title)}</option>`).join('')}</select></label>`;
+  const table=(labels: string[],data: unknown[][])=>`<table class="ex-table"><thead><tr>${labels.map(x=>`<th scope="col">${esc(x)}</th>`).join('')}</tr></thead><tbody>${data.map(row=>`<tr>${row.map((cell,i)=>`<td data-label="${esc(labels[i])}">${cell}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   // Export all matching rows, including pages beyond the visible one.
-  let download;
-  function listing({name,items,fields,cells,columns,exportRow,options='',placeholder='Filter records',none='No matching records',ico='list-filter'}){
+  let download:(()=>void)|undefined;
+  function listing<T>({name,items,fields,cells,columns,exportRow,options='',placeholder='Filter records',none='No matching records',ico='list-filter'}: Listing<T>){
     const size=pageSize(params),total=items.length,last=Math.max(1,Math.ceil(total/size)),page=Math.min(last,currentPage(params)),offset=(page-1)*size;
     const local=items.slice(offset,offset+size).map((x,i)=>cells(x,offset+i));
-    const getPage=(n,text)=>link(href(params,{page:n}),text,'ex-page');
+    const getPage=(n: number,text: string)=>link(href(params,{page:n}),text,'ex-page');
     download=()=>exportCsv(name,[columns,...items.map(exportRow)]);
     return wrapper(name+` <span class="ex-count">${num(total)}</span>`,
       `<form class="ex-tools" data-ex-filter>
@@ -118,8 +121,8 @@ function renderExplorer(ctx) {
       ${tile('Created tokens',num(rows.length),num(Object.keys(state.pools).length)+' funded pools','layers-3')}
       ${tile('Accounts',num(Object.keys(state.accounts).length),'Native ledger','wallet')}
       <div class="ex-pulse"><small>Transactions per block</small>${chart(chartData,'Transactions per block','blocks')||(pruned?'<p>One retained block</p>':'<p>Genesis · no activity yet</p>')}<span>Last ${chartData.length} block${chartData.length===1?'':'s'} · Peak ${num(Math.max(...chartData))}</span></div></div>`;
-    const recentToken=(r,top)=>`<div class="ex-snapshot">${top?`<span class="ex-position">${r.popularityRank}</span>`:''}
-      ${tokenLabel(r)}<div><b>${top?oth(r.volumeOth):num(r.holders)+' holder'+(r.holders===1?'':'s')}</b><small>${pruned?'Current':top?num(r.traders)+' trader'+(r.traders===1?'':'s'):height(r.createdHeight)}</small></div>
+    const recentToken=(r: typeof rows[number],top: boolean)=>`<div class="ex-snapshot">${top?`<span class="ex-position">${r.popularityRank}</span>`:''}
+      ${tokenLabel(r)}<div><b>${top?oth(r.volumeOth):num(r.holders)+' holder'+(r.holders===1?'':'s')}</b><small>${pruned?'Current':top?num(r.traders)+' trader'+(r.traders===1?'':'s'):height(r.createdHeight!)}</small></div>
       ${star(r.symbol,stars)}</div>`;
     const latest=wrapper('Created tokens',rows.slice(0,5).map(r=>recentToken(r,false)).join('')||notice('No tokens created yet',more('/tokens','Create a token')),more('/explorer/tokens'),'layers-3');
     const leaders=wrapper('Popular tokens',popular.slice(0,5).map(r=>recentToken(r,true)).join('')||notice('No token activity yet','<p>Rankings begin after a swap, filled limit order or direct transfer.</p>'),more('/explorer/popular','Rankings'),'chart-no-axes-combined');
@@ -133,7 +136,7 @@ function renderExplorer(ctx) {
   function rankings() {
     const ranked=type==='popular',watch=type==='watchlist';
     if(pruned&&ranked)return historyNotice();
-    const sort=params.get('sort'),kind=params.get('kind');
+    const sort=params.get('sort')??'',kind=params.get('kind')??'';
     const items=(ranked?popular:rows).filter(r=>(!watch||stars.has(r.symbol))&&
       (kind==='pool'?r.liquidityOth>0:kind==='new'?!r.liquidityOth:true)&&filter([r.name,r.symbol,r.owner]));
     if(pruned)return listing({name:paths[type],items,ico:'layers-3',placeholder:'Symbol, name or issuer',
@@ -141,7 +144,7 @@ function renderExplorer(ctx) {
       cells:r=>[tokenLabel(r),num(r.holders),rate(r.priceOth),atomic(r.liquidityOth),money(r.supply),star(r.symbol,stars)],
       columns:['symbol','name','issuer','holders','price_oth','liquidity_micro_oth','supply_atomic'],
       exportRow:r=>[r.symbol,r.name,r.owner,r.holders,r.priceOth,r.liquidityOth,r.supply]});
-    if(['liquidityOth','holders','swaps','traders','transfers'].includes(sort))items.sort((a,b)=>b[sort]-a[sort]);
+    if(sort==='liquidityOth'||sort==='holders'||sort==='swaps'||sort==='traders'||sort==='transfers')items.sort((a,b)=>b[sort]-a[sort]);
     if(sort==='volumeOth')items.sort((a,b)=>compare(BigInt(b.volumeOth),BigInt(a.volumeOth)));
     const sortMenu=choice('sort','Sort',[['',ranked?'Popularity':'Newest'],['holders','Holders'],['traders','Traders'],['swaps','Swaps'],['volumeOth','Volume'],['liquidityOth','Liquidity'],['transfers','Transfers']],sort);
     const kindMenu=choice('kind','Market',[['','All'],['pool','With pool'],['new','No pool']],kind);
@@ -151,7 +154,7 @@ function renderExplorer(ctx) {
     return `<p class="ex-caption">${text} Volume covers all finalized swaps and filled limit orders. Liquidity shows the pool’s OTH reserve.</p>`+
       listing({name:ranked?'Popular tokens':paths[type],items,fields,options:sortMenu+kindMenu,ico:'layers-3',
         placeholder:'Symbol, name or issuer',none:watch&&!stars.size?'Star a token to add it here':'No matching tokens',
-        cells:r=>[ranked?'#'+r.popularityRank:height(r.createdHeight),tokenLabel(r),num(r.holders),rate(r.priceOth),atomic(r.volumeOth),atomic(r.liquidityOth),num(r.traders),num(r.transfers),star(r.symbol,stars)],
+        cells:r=>[ranked?'#'+r.popularityRank:height(r.createdHeight!),tokenLabel(r),num(r.holders),rate(r.priceOth),atomic(r.volumeOth),atomic(r.liquidityOth),num(r.traders),num(r.transfers),star(r.symbol,stars)],
         columns:['symbol','name','issuer','created_block','rank','holders','traders','price_oth','volume_micro_oth','liquidity_micro_oth','swaps','transfers','supply_atomic','locked_atomic','burned_atomic'],
         exportRow:r=>[r.symbol,r.name,r.owner,r.createdHeight,r.popularityRank,r.holders,r.traders,r.priceOth,r.volumeOth,r.liquidityOth,r.swaps,r.transfers,r.supply,r.locked,r.burned]});
   }
@@ -161,7 +164,7 @@ function renderExplorer(ctx) {
     const symbol=r.symbol,asset=state.tokens[symbol],pool=state.pools[symbol],holders=tokenHolders(state,symbol);
     const events=pruned?[]:tokenActivity(state,symbol),swaps=events.filter(e=>e.type==='swap'||e.type==='fillOrder');
     const history=events.filter(e=>['swap','createPool','addLiquidity','removeLiquidity'].includes(e.type)).slice(0,90).reverse();
-    const samples=history.map(e=>e.priceOth);
+    const samples=history.map(e=>e.priceOth).filter(v=>v!==null);
     const summary=wrapper('Token profile',profileView(asset)+
       kv('Issuer',acct(r.owner))+kv('Creation',r.createdTx?txLink(r.createdTx):'—')+
       kv('Supply',money(r.supply)+' '+symbol)+kv('Locked',money(r.locked))+kv('Burned',money(r.burned))+
@@ -191,7 +194,7 @@ function renderExplorer(ctx) {
     }else{
       const items=(tab==='swaps'?swaps:tab==='transfers'?events.filter(e=>['sendToken','transferFromToken'].includes(e.type)):events)
         .filter(e=>filter([e.from,e.to,e.signer,e.id,e.side,e.type,e.height]));
-      const endpoints=e=>{
+      const endpoints=(e: M.TokenEvent)=>{
         if(e.type==='swap')return e.side==='buy'?['Pool',e.from]:[e.from,'Pool'];
         if(e.type==='createPool'||e.type==='addLiquidity')return [e.from,'Pool'];
         if(e.type==='removeLiquidity')return ['Pool',e.from];
@@ -199,21 +202,21 @@ function renderExplorer(ctx) {
         if(e.type==='cancelOrder')return ['Escrow',e.to];
         return [e.from,e.to];
       };
-      const wallet=v=>v?.startsWith('OTH')?v:'';
-      const participant=v=>wallet(v)?acct(v):v==='Pool'||v==='Escrow'?v:'—';
+      const wallet=(v: string|null)=>v?.startsWith('OTH')?v:'';
+      const participant=(v: string|null)=>wallet(v)?acct(v!):v==='Pool'||v==='Escrow'?v:'—';
       ledgerRows=listing({name:symbol+' '+tab,items,placeholder:'Wallet, action or TX ID',
         fields:['Transaction','Action','Block','From','To',symbol,'Gross OTH','Fee · OTH'],
-        cells:e=>[txLink(e.id)+`<small>${esc(shortDate(e.timestamp))}</small>`,pretty(e.type==='swap'?e.side:e.type),height(e.height),
+        cells:e=>[txLink(e.id)+`<small>${esc(shortDate(e.timestamp))}</small>`,pretty(e.type==='swap'&&e.side?e.side:e.type),height(e.height),
           ...endpoints(e).map(participant),
           e.amount===null?'—':money(e.amount),e.oth===null?'—':money(e.oth),e.creatorFee===null?'—':money(e.creatorFee)],
         columns:['id','time_utc','block','type','side','signer','source_wallet','destination_wallet','token_atomic','gross_micro_oth','creator_fee_micro_oth','post_price_oth'],
         exportRow:e=>[e.id,iso(e.timestamp),e.height,e.type,e.side,e.signer,...endpoints(e).map(wallet),e.amount,e.oth,e.creatorFee,e.priceOth]});
     }
     if(pruned)return `<div class="ex-duo">${summary}${historyNotice()}</div>`+ledgerRows;
-    return `<div class="ex-duo">${summary}${wrapper('Market',curve,r.createdHeight===null?'':height(r.createdHeight),'chart-candlestick')}</div>`+metrics+tabbar(tabs,tab)+ledgerRows;
+    return `<div class="ex-duo">${summary}${wrapper('Market',curve,r.createdHeight===null?'':height(r.createdHeight!),'chart-candlestick')}</div>`+metrics+tabbar(tabs,tab)+ledgerRows;
   }
   function blockList(){
-    const kind=params.get('kind');
+    const kind=params.get('kind')??'';
     const items=blocks.filter(b=>filter([b.height,b.hash,b.stateRoot])&&
       (kind==='filled'?b.txs.length:kind==='empty'?!b.txs.length:true)).reverse();
     return listing({name:'Blocks',items,ico:'box',placeholder:'Block, hash or state root',
@@ -224,9 +227,9 @@ function renderExplorer(ctx) {
       exportRow:b=>[b.height,iso(b.timestamp),b.txs.length,b.votes.length,b.hash,b.prevHash,b.stateRoot]});
   }
   function accountList(){
-    const order=params.get('sort');
+    const order=params.get('sort')??'';
     const rows=Object.entries<M.LocalAccount>(state.accounts).filter(([address])=>filter([address,address===state.treasury?'treasury':'']));
-    const field=['staked','nonce','mined'].includes(order)?order:'balance';
+    const field=order==='staked'||order==='nonce'||order==='mined'?order:'balance';
     rows.sort(([,a],[,b])=>(b[field]||0)-(a[field]||0));
     return listing({name:'Accounts',items:rows,ico:'wallet',placeholder:'Wallet address',
       options:choice('sort','Sort',[['balance','Balance'],['staked','Bonded'],['mined','Mined'],['nonce','Nonce']],field),
@@ -234,11 +237,11 @@ function renderExplorer(ctx) {
       cells:([addr,x])=>[acct(addr)+(addr===state.treasury?'<small>Test treasury</small>':''),money(x.balance),money(x.staked),money(x.mined),num(x.nonce)],
       columns:['address','balance_micro_oth','bonded_micro_oth','mined_micro_oth','nonce'],exportRow:([addr,x])=>[addr,x.balance,x.staked,x.mined||0,x.nonce]});
   }
-  const grantFor=t=>t.action.type==='spend'?state.grants?.[t.action.id]:undefined;
-  const destination=t=>t.action.to||t.action.recipient||grantFor(t)?.to;
-  const credit=(t,addr)=>t.paymentStatus==='staged'?undefined:
+  const grantFor=(t: M.Transfer)=>t.action.type==='spend'?state.grants?.[t.action.id]:undefined;
+  const destination=(t: M.Transfer)=>t.action.to||t.action.recipient||grantFor(t)?.to;
+  const credit=(t: M.Transfer,addr?: string)=>t.paymentStatus==='staged'?undefined:
     addr&&grantFor(t)?.to===addr?t.action.amount:payoutCredit(t.action,addr);
-  function valueFor(t,addr){
+  function valueFor(t: M.Transfer,addr?: string){
     const a=t.action;
     if(t.paymentStatus==='staged')return 'Staged · no credit';
     if(a.type==='multiTransfer')return oth(payoutCredit(a,addr)??payoutTotal(a.payments));
@@ -272,7 +275,7 @@ function renderExplorer(ctx) {
     const next=b.height<state.height&&(!pruned||b.height)?more(route('block',String(b.height+1)),'Next'):'';
     const meta=kv('Finalized',b.height?esc(iso(b.timestamp)):'Genesis')+
       kv('Block hash',copied(b.hash,0))+kv('Previous hash',copied(b.prevHash,0))+kv('State root',copied(b.stateRoot,0))+
-      kv('Signed by',b.votes.map(n=>'V0'+Number(n.id??n)).join(' · ')||'Genesis')+
+      kv('Signed by',b.votes.map(n=>'V0'+Number(typeof n==='number'?n:n.id)).join(' · ')||'Genesis')+
       '<div class="ex-actions">'+previous+next+more('/api/block/'+b.height,'Signed block JSON')+'</div>';
     return wrapper('Block #'+num(b.height),meta,more('/explorer/blocks','All blocks'),'box','panel ex-record')+transactionList(all.filter(t=>t.height===b.height));
   }
@@ -280,6 +283,7 @@ function renderExplorer(ctx) {
     const t=all.find(x=>x.id===id.toUpperCase());
     if(!t)return noRecord();
     const block=blocks.find(b=>b.height===t.height);
+    if(!block)return noRecord();
     const meta=kv('Transaction',copied(t.id,0))+kv('Sender',acct(t.from))+kv('Block',height(t.height))+
       kv('Time · UTC',esc(iso(t.time)))+kv('Nonce',num(t.nonce))+kv('Votes',block.votes.length+' / '+seats)+
       `<p class="ex-proof" data-ex-proof="${t.id}">Reading the node receipt…</p>`+
@@ -330,24 +334,24 @@ function renderExplorer(ctx) {
     return wrapper(id===state.treasury?'Test treasury':'Account',metrics,more('/explorer/accounts','All accounts'),'wallet','panel ex-record')+
       tabbar(tabs,tab)+list;
   }
-  const render={overview:summary,tokens:rankings,popular:rankings,watchlist:rankings,token:tokenDetail,accounts:accountList,account:accountDetail,
+  const render:Record<string,()=>string>={overview:summary,tokens:rankings,popular:rankings,watchlist:rankings,token:tokenDetail,accounts:accountList,account:accountDetail,
     blocks:blockList,block:blockDetail,transactions:transactionList,tx:txDetail};
   const body=Object.hasOwn(render,type)?render[type]():noRecord();
   return {html:`<div class="ex-root">${top}${body}</div>`,download};
 }
-let pendingMount;
-function explorerView(ctx){
+let pendingMount: {download?:(()=>void);state:M.State}|null;
+function explorerView(ctx: Explorer){
   const {html,download}=renderExplorer(ctx);
   pendingMount={download,state:ctx.state};
   return html;
 }
-function mountExplorer({nav,notify,rpc}){
+function mountExplorer({nav,notify,rpc}: M.UI<'nav'|'notify'|'rpc'>){
   const root=document.querySelector('.ex-root');
   if(!root||!pendingMount)return;
   const {download,state}=pendingMount;
   pendingMount=null;
   const params=new URLSearchParams(location.search);
-  const tools=find(root, '[data-ex-filter]', HTMLFormElement);
+  const tools=find(root, '[data-ex-filter]', HTMLFormElement)!;
   const apply=()=>nav(href(params,{...textFields(tools),page:1}));
   tools?.addEventListener('submit',event=>{
     event.preventDefault();
@@ -363,13 +367,14 @@ function mountExplorer({nav,notify,rpc}){
     const button=event.target.closest('[data-ex-watch]');
     if(!(button instanceof HTMLButtonElement))return;
     const symbol=button.dataset.exWatch;
+    if(!symbol)return;
     if(!Object.hasOwn(state.tokens,symbol))return;
     const saved=readStars(state);
     if(saved.has(symbol))saved.delete(symbol);else saved.add(symbol);
     try{localStorage.setItem(keyFor(state),JSON.stringify([...saved]))}
     catch{notify('Browser storage is unavailable.',true);return}
     if(location.pathname==='/explorer/watchlist')return nav(location.pathname+location.search);
-    root.querySelector('[data-ex-star-count]').textContent=String(saved.size);
+    root.querySelector('[data-ex-star-count]')!.textContent=String(saved.size);
     for(const target of findAll(root, '[data-ex-watch]', HTMLButtonElement)){
       if(target.dataset.exWatch===symbol)target.outerHTML=star(symbol,saved);
     }

@@ -10,27 +10,27 @@ const modes = [
 ];
 const year = 365 * 86_400_000;
 const route = '/tokens/controls';
-const dateValue = ms => new Date(ms - 60_000 * new Date(ms).getTimezoneOffset()).toISOString().slice(0,19);
-const localDate = ms => new Date(ms).toLocaleString('en-GB', {
+const dateValue = (ms: number) => new Date(ms - 60_000 * new Date(ms).getTimezoneOffset()).toISOString().slice(0,19);
+const localDate = (ms: number) => new Date(ms).toLocaleString('en-GB', {
   day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit', timeZoneName:'short',
 });
-const chosen = ({state,me}) => {
+const chosen = ({state,me}: M.Studio) => {
   const assets = Object.values<M.Token>(state.tokens);
   const code = new URLSearchParams(location.search).get('asset');
   return assets.find(t => t.symbol === code) ??
     assets.find(t => (t.balances[me] ?? 0) > 0 || Object.values<M.TokenLock>(t.locks ?? {}).some(x => x.owner === me) ||
       Object.values(t.allowances ?? {}).some(panel => panel[me])) ?? assets[0];
 };
-const active = (r, now) => !r.revoked && r.remaining > 0 && r.expiresAt > now;
-const status = (r, now) => r.revoked ? 'Revoked' : !r.remaining ? 'Used' : r.expiresAt <= now ? 'Expired' : 'Active';
-const grantsFor = (token,me) => Object.entries<Record<string,M.Allowance>>(token.allowances ?? {}).flatMap(([owner,panel]) =>
+const active = (r: M.Allowance, now: number) => !r.revoked && r.remaining > 0 && r.expiresAt > now;
+const status = (r: M.Allowance, now: number) => r.revoked ? 'Revoked' : !r.remaining ? 'Used' : r.expiresAt <= now ? 'Expired' : 'Active';
+const grantsFor = (token: M.Token,me: string) => Object.entries<Record<string,M.Allowance>>(token.allowances ?? {}).flatMap(([owner,panel]) =>
   Object.entries<M.Allowance>(panel).filter(([spender]) => owner === me || spender === me)
     .map(([spender,r]) => ({owner,spender,...r})));
-const locksFor = (token,me) => Object.entries<M.TokenLock>(token.locks ?? {}).filter(([,lock]) => lock.owner === me);
+const locksFor = (token: M.Token,me: string) => Object.entries<M.TokenLock>(token.locks ?? {}).filter(([,lock]) => lock.owner === me);
 
-function overview(ctx,token,held) {
+function overview(ctx: M.Studio,token: M.Token,held: number) {
   const {state,me,esc,money,icon,copied,a} = ctx;
-  const metric = (label,value,ico) => `<div>${icon(ico,16)}<span>${label}</span><b>${money(value)}</b></div>`;
+  const metric = (label: string,value: number,ico: string) => `<div>${icon(ico,16)}<span>${label}</span><b>${money(value)}</b></div>`;
   const options = Object.values<M.Token>(state.tokens).map(t =>
     `<option value="${esc(t.symbol)}"${token === t ? ' selected' : ''}>${esc(t.symbol)} · ${esc(t.name)}</option>`).join('');
   return `<div class="ac-overview">
@@ -39,7 +39,7 @@ function overview(ctx,token,held) {
       ${metric('Available',token.balances[me],'wallet')}
       ${metric('Your locks',held,'lock')}
       ${metric('Supply',token.supply,'coins')}
-      ${metric('Burned',token.burned,'trash-2')}
+      ${metric('Burned',token.burned??0,'trash-2')}
     </div>
     <div class="ac-footline">
       <span>${icon('user-round',16)}${me ? copied(me) : 'No wallet selected'}</span>
@@ -49,15 +49,15 @@ function overview(ctx,token,held) {
   </div>`;
 }
 
-function forms(ctx,token,grants) {
+function forms(ctx: M.Studio,token: M.Token,grants: ReturnType<typeof grantsFor>) {
   const {me,wallet,esc,money,icon,mini,a} = ctx;
   const symbol = esc(token.symbol);
   const limits = grants.filter(r => r.spender === me && active(r,Date.now()));
-  const amount = name => `<label>${name} · ${symbol}<input required name="amount" inputmode="decimal" placeholder="0.00" autocomplete="off"></label>`;
-  const address = (key,text) => `<label>${text}<input name="${key}" required class="address" maxlength="61" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="OTH…"></label>`;
-  const schedule = (key,text) => `<label>${text} · Local time<input type="datetime-local" step="1" name="${key}" required value="${dateValue(Date.now()+86_400_000)}"></label>`;
-  const hint = t => `<p class="hint instruction">${icon('badge-info',17)}<span>${t}</span></p>`;
-  const confirm = label => wallet ? `<button class="btn primary" type="submit">${label}${icon('arrow-right',17)}</button>` :
+  const amount = (name: string) => `<label>${name} · ${symbol}<input required name="amount" inputmode="decimal" placeholder="0.00" autocomplete="off"></label>`;
+  const address = (key: string,text: string) => `<label>${text}<input name="${key}" required class="address" maxlength="61" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="OTH…"></label>`;
+  const schedule = (key: string,text: string) => `<label>${text} · Local time<input type="datetime-local" step="1" name="${key}" required value="${dateValue(Date.now()+86_400_000)}"></label>`;
+  const hint = (t: string) => `<p class="hint instruction">${icon('badge-info',17)}<span>${t}</span></p>`;
+  const confirm = (label: string) => wallet ? `<button class="btn primary" type="submit">${label}${icon('arrow-right',17)}</button>` :
     a('/wallet',me?'Unlock to sign':'Open a wallet','wallet','btn primary');
   const create = `${address('spender','Spender address')}
     <output data-asset-revision aria-live="polite">Each spender gets a separate limit.</output>
@@ -80,7 +80,7 @@ function forms(ctx,token,grants) {
     <div class="ac-warning">${icon('triangle-alert',19)}<p>Burning permanently destroys your available ${symbol} units and reduces supply. You cannot reverse it. OTH stays unchanged.</p></div>
     <label>Type ${symbol} to confirm<input required name="confirmSymbol" class="ac-exact" autocapitalize="characters" spellcheck="false" autocomplete="off" maxlength="12" placeholder="${symbol}"></label>
     ${confirm('Review burn')}`;
-  const views = {approveToken:create,transferFromToken:spend,lockToken:lock,burnToken:burn};
+  const views:Record<string,string> = {approveToken:create,transferFromToken:spend,lockToken:lock,burnToken:burn};
   return `<div class="panel ac-editor">
     ${mini('sliders-horizontal','Manage tokens')}
     <div role="group" class="ac-switch" aria-label="Token action">${modes.map(([mode,ico,label],i) =>
@@ -90,14 +90,14 @@ function forms(ctx,token,grants) {
   </div>`;
 }
 
-function positions(ctx,token,grants,locks) {
+function positions(ctx: M.Studio,token: M.Token,grants: ReturnType<typeof grantsFor>,locks: ReturnType<typeof locksFor>) {
   const {me,money,icon,mini,copied,wallet,esc} = ctx;
   const symbol = esc(token.symbol);
-  const msg = (title,text) => `<div class="ac-placeholder"><h3>${title}</h3><p>${text}</p></div>`;
+  const msg = (title: string,text: string) => `<div class="ac-placeholder"><h3>${title}</h3><p>${text}</p></div>`;
   const history = grants.map((r,i) => {
     const mine = r.owner === me;
     const show = active(r,Date.now());
-    const button = (op,label) => `<button type="button" class="btn compact" data-asset-grant="${i}" data-asset-op="${op}">${label}</button>`;
+    const button = (op: string,label: string) => `<button type="button" class="btn compact" data-asset-grant="${i}" data-asset-op="${op}">${label}</button>`;
     const controls = mine ? button('edit','Set limit') + (!r.revoked && r.remaining ? button('revoke','Revoke') : '') :
       show ? button('spend','Transfer') : '';
     return `<article class="ac-position" data-grant="${i}">
@@ -127,7 +127,7 @@ function positions(ctx,token,grants,locks) {
   </div>`;
 }
 
-export function assetControls(ctx) {
+export function assetControls(ctx: M.Studio) {
   const {head,tabs,a,me} = ctx;
   const token = chosen(ctx);
   const top = head('Asset studio','Token controls','Manage spending limits, lock tokens or reduce their supply. These actions apply only to issued tokens.') +
@@ -155,8 +155,8 @@ export function assetControls(ctx) {
   </section>`;
 }
 
-export function mountAssetControls(ctx) {
-  const root = document.querySelector('.ac-console');
+export function mountAssetControls(ctx: M.Studio) {
+  const root = document.querySelector('.ac-console')!;
   if (!root) return;
   const {me,ensureWallet,review,units,money,validAddress,nav,fail} = ctx;
   let token = chosen(ctx);
@@ -168,45 +168,46 @@ export function mountAssetControls(ctx) {
     history.replaceState(history.state,'',route+'?'+query.toString());
   }
   let grants = grantsFor(token,me);
-  const one = selector => root.querySelector(selector);
-  const ownGrant = spender => validAddress(spender) ? token.allowances?.[me]?.[spender] : undefined;
-  const incoming = owner => token.allowances?.[owner]?.[me];
-  const check = (ok,text) => { if (!ok) throw Error(text); };
+  const one = (selector: string) => root.querySelector<HTMLElement>(selector)!;
+  const ownGrant = (spender: string) => validAddress(spender) ? token.allowances?.[me]?.[spender] : undefined;
+  const incoming = (owner: string) => token.allowances?.[owner]?.[me];
+  const check = (ok: unknown,text: string) => { if (!ok) throw Error(text); };
   const update = () => {
-    const allowance = ownGrant(one('[name=spender]').value.trim());
+    const allowance = ownGrant(find(root,'[name=spender]',HTMLInputElement)!.value.trim());
     const now = Date.now();
     one('[data-asset-revision]').textContent = allowance ?
       status(allowance,now) + ' · ' + money(active(allowance,now) ? allowance.remaining : 0) + ' ' + symbol + ' left · Rev. ' + allowance.revision :
       'Each spender gets a separate limit.';
-    const selected = one('[name=owner]')?.value;
+    const selected = find(root,'[name=owner]',HTMLSelectElement)?.value;
     if (selected) {
       const grant = incoming(selected);
+      if(!grant)return;
       const max = active(grant,now) ? Math.min(grant.remaining, token.balances[selected] ?? 0) : 0;
       one('[data-asset-limit]').textContent = money(max)+' '+symbol+' available · Rev. '+grant.revision;
     } else if(one('[data-asset-limit]'))one('[data-asset-limit]').textContent='Choose an active owner before reviewing.';
     for (const el of findAll(root, '[data-grant]', HTMLElement)) {
-      const r = grants[el.dataset.grant];
+      const r = grants[Number(el.dataset.grant)];
       const cap = active(r,now) ? r.remaining : 0;
-      el.querySelector('[data-grant-state]').textContent = status(r,now);
-      el.querySelector('[data-spendable]').textContent = money(cap);
-      el.querySelector('progress').value = cap;
+      el.querySelector('[data-grant-state]')!.textContent = status(r,now);
+      el.querySelector('[data-spendable]')!.textContent = money(cap);
+      el.querySelector('progress')!.value = cap;
       const spend = find(el, '[data-asset-op=spend]', HTMLButtonElement);
       if (spend) spend.disabled = !cap;
     }
     for (const el of findAll(root, '[data-lock]', HTMLElement)) {
-      const ready = now >= token.locks[el.dataset.lock].unlockAt;
-      el.querySelector('[data-lock-state]').textContent = ready ? 'Ready' : 'Locked';
+      const ready = now >= token.locks![el.dataset.lock!].unlockAt;
+      el.querySelector('[data-lock-state]')!.textContent = ready ? 'Ready' : 'Locked';
       const release = find(el, '[data-release]', HTMLButtonElement);
       if (release) release.disabled = !ready;
     }
   };
-  function switchTo(mode) {
+  function switchTo(mode: string) {
     for (const button of findAll(root, '[data-asset-mode]', HTMLButtonElement))
       button.setAttribute('aria-pressed',String(mode === button.dataset.assetMode));
     for (const view of findAll(root, '[data-asset-form]', HTMLFormElement)) view.hidden = view.dataset.assetForm !== mode;
     update();
   }
-  one('[data-asset-select]').addEventListener('change',e => nav(route+'?asset='+encodeURIComponent(e.target.value)));
+  one('[data-asset-select]').addEventListener('change',e => nav(route+'?asset='+encodeURIComponent(find(root,'[data-asset-select]',HTMLSelectElement)!.value)));
   one('[name=spender]').addEventListener('input',update);
   root.addEventListener('change',event=>{if(event.target instanceof HTMLSelectElement && event.target.name==='owner')update()});
   root.addEventListener('click',e => {
@@ -222,14 +223,14 @@ export function mountAssetControls(ctx) {
       }
       if (!assetOp) return;
       ensureWallet();
-      const r = grants[assetGrant];
+      const r = grants[Number(assetGrant)];
       if (assetOp === 'revoke') return review({type:'revokeToken',symbol,spender:r.spender,expected:r.revision});
       const editing = assetOp === 'edit';
-      const form = one(editing ? '#ac-approveToken' : '#ac-transferFromToken');
+      const form = one(editing ? '#ac-approveToken' : '#ac-transferFromToken') as M.Form;
       form.reset();
       if (editing) form.elements.spender.value = r.spender;
       else form.elements.owner.value = r.owner;
-      switchTo(form.dataset.assetForm);
+      switchTo(form.dataset.assetForm!);
       form.elements[editing?'amount':'to'].focus();
     } catch (error) { fail(error); }
   });
@@ -242,7 +243,7 @@ export function mountAssetControls(ctx) {
       const type = e.target.dataset.assetForm;
       const d = textFields(e.target);
       const amount = units(d.amount);
-      const deadline = field => {
+      const deadline = (field: string) => {
         const ms = new Date(d[field]).getTime();
         const now = Date.now();
         check(ms > now && ms - now <= year,'Choose a future local time within 365 days.');
@@ -250,7 +251,7 @@ export function mountAssetControls(ctx) {
       };
       if (type === 'transferFromToken') {
         const r = incoming(d.owner);
-        check(r && active(r,Date.now()),'Refresh and choose a current allowance.');
+        if (!r||!active(r,Date.now())) throw Error('Refresh and choose a current allowance.');
         check(validAddress(d.to.trim()) && d.to.trim() !== d.owner,'Check the destination. It must differ from the owner.');
         check(amount <= Math.min(r.remaining,token.balances[d.owner] ?? 0),'Check the allowance and available token balance.');
         return review({type,symbol,owner:d.owner,to:d.to.trim(),amount,expected:r.revision});
@@ -270,7 +271,7 @@ export function mountAssetControls(ctx) {
   });
   // Display estimates follow the local clock. The validating block's timestamp
   // is authoritative for expiry and release. Stop scheduling after a rerender.
-  let timer;
+  let timer: ReturnType<typeof setTimeout>;
   function tick() {
     clearTimeout(timer);
     if (!root.isConnected) return;
@@ -283,18 +284,18 @@ export function mountAssetControls(ctx) {
   tick();
   // Keep the editor and its draft, but use the new balances and revisions for
   // both the display and the next review. Never substitute another grantor.
-  return next=>{
+  return (next:M.Studio)=>{
     if(!root.isConnected||next.me!==me||!next.state.tokens[symbol])return false;
     token=next.state.tokens[symbol];
     grants=grantsFor(token,me);
     const template=document.createElement('template');
     template.innerHTML=assetControls(next);
-    const fresh=selector=>template.content.querySelector(selector);
+    const fresh=(selector: string)=>template.content.querySelector<HTMLElement>(selector)!;
     for(const selector of ['.ac-counts','.ac-side','[data-asset-select]']){
       const old=one(selector),current=fresh(selector);
       if(!old.isEqualNode(current))old.replaceChildren(...current.childNodes);
     }
-    const form=one('#ac-transferFromToken'),copy=fresh('#ac-transferFromToken');
+    const form=one('#ac-transferFromToken') as M.Form,copy=fresh('#ac-transferFromToken') as M.Form;
     const owner=form.elements.owner,choices=copy.elements.owner;
     if(owner&&choices){
       const previous=owner.value;

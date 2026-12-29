@@ -1,3 +1,4 @@
+import { readHandoff } from './portable.js';
 import { isPilot,networkPicker,devnetHistory,pilotView,mountPilot,leavePilot,pilotSearch } from './pilot.js';
 import { landingNetwork,updateLandingNetwork } from './landing-network.js';
 import { isField, textFields, upload } from './dom.js';
@@ -68,7 +69,7 @@ const copied = (v, n = 9) =>
   `<span class="pair"><span title="${esc(v)}">${n ? cut(v, n) : literal(v)}</span>${btn('copy', '', 'copy', 'iconbtn', `data-value="${esc(v)}" aria-label="Copy"`)}</span>`;
 const label = (i, n) => `<span class="kicker">${icon(i, 15)}${n}</span>`;
 // Only static heading words are decorated. Leave markup and identifiers intact.
-const heading = t => typeof t==='string' && /^[A-Za-z][A-Za-z &-]+ [A-Za-z]{2,20}$/.test(t)
+const heading = (t) => typeof t==='string' && /^[A-Za-z][A-Za-z &-]+ [A-Za-z]{2,20}$/.test(t)
   ? '<span class="title-run">'+t.replace(/([A-Za-z]+)$/,'<em>$1</em>')+'</span>' : t;
 const mini = (i, t, other = '') => `<div class="rowtitle"><h2>${icon(i, 21)}${heading(t)}</h2>${other}</div>`;
 const kv = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
@@ -203,7 +204,7 @@ let state,
   online = true,
   busy = false;
 const me = () => controlling || active;
-const account = () => state.accounts[me()] || { balance: 0, nonce: 0, staked: 0, guardians: [] };
+const account = () => requireState().accounts[me()] || { balance: 0, nonce: 0, staked: 0, guardians: [] };
 function spendingView() {
   const ac = account();
   return ac.pendingLimit && ac.pendingLimit.readyAt <= Date.now()
@@ -212,17 +213,17 @@ function spendingView() {
 }
 function quorumReady() {
   if (!online) return false;
-  const active = state.validators.filter((v) => v.online && v.height === state.height);
+  const active = requireState().validators.filter((v) => v.online && v.height === requireState().height);
   const linked = (a, b) => a.links?.includes(b.id) && b.links?.includes(a.id);
   return active.some((a) =>
     active.some((b) => linked(a, b) && active.some((c) => linked(a, c) && linked(b, c))),
   );
 }
 const validators = () =>
-  online ? state.validators.filter((v) => v.online && v.height === state.height).length : 0;
+  online ? requireState().validators.filter((v) => v.online && v.height === requireState().height).length : 0;
 const transactions = () => {
   const offers=new Map();
-  return state.blocks.flatMap(b=>b.txs.map(t=>{
+  return requireState().blocks.flatMap(b=>b.txs.map(t=>{
     const entry={...t,height:b.height,time:b.timestamp};
     if(t.paymentStatus==='settled'){
       // Keep the signed inclusion height and expose when funds actually moved.
@@ -244,8 +245,8 @@ const myTx = () =>
       t.action.to === me() ||
       payoutCredit(t.action,me())!==undefined ||
       t.action.owner === me() ||
-      state.grants[t.action.id]?.owner === me() ||
-      state.grants[t.action.id]?.to === me(),
+      requireState().grants[t.action.id]?.owner === me() ||
+      requireState().grants[t.action.id]?.to === me(),
   );
 const route = () => location.pathname.split('/')[1];
 const addrLink = () => isPilot() ? a('/wallet?net=testnet','Wallet','wallet','btn quiet') :
@@ -264,11 +265,11 @@ function popup(title, body) {
   if (!modal.open) modal.showModal();
 }
 function fail(err) {
-  const msg = err.message || String(err);
+  const msg = (err instanceof Error && err.message) || String(err);
   if (modal.open && $('.dialogerror')) $('.dialogerror').textContent = msg;
   else notify(msg, true);
 }
-const signatureLabel = w => ['ML-DSA-65 · Legacy','ML-DSA-65','SLH-DSA · SHA2-128s','Hybrid · 128s','Hybrid · 192f'][w?.algorithm??0];
+const signatureLabel = (w) => ['ML-DSA-65 · Legacy','ML-DSA-65','SLH-DSA · SHA2-128s','Hybrid · 128s','Hybrid · 192f'][w?.algorithm??0];
 let cancelSignature,approval;
 const activeProofs=new Set();
 function cancelReview(){
@@ -360,7 +361,7 @@ async function rpc(path, data, signal) {
       ? {
           method: 'POST',
           signal,
-          headers: { 'Content-Type': 'application/json', 'X-OTH-Local': state.token },
+          headers: { 'Content-Type': 'application/json', 'X-OTH-Local': requireState().token },
           body: JSON.stringify(data),
         }
       : { cache: 'no-store', signal },
@@ -394,7 +395,7 @@ function verifyContinuity(next,checkpoint=undefined){
   let savedHash=previous&&next.blocks[previous.height]?.hash;
   if(previous&&next.readOnly&&next.pruned){
     savedHash=next.blocks.find(b=>b.height===previous.height)?.hash;
-    if(previous.height>0&&previous.height<next.firstHeight&&checkpoint?.height===previous.height&&
+    if(previous.height>0&&previous.height<next.firstHeight&&checkpoint&&checkpoint.height===previous.height&&
        checkpoint.genesis===now.genesis&&checkpoint.network===now.network)savedHash=checkpoint.hash;
   }
   if(previous && (previous.network!==now.network || previous.genesis!==now.genesis || savedHash!==previous.tip)){
@@ -432,7 +433,7 @@ async function reload(signal) {
   if (!verifyContinuity(result,checkpoint)) return;
   state=result;
   online = true;
-  if(wallet&&controlling&&controlling!==active&&state.accounts[controlling]?.controller!==active){
+  if(wallet&&controlling&&controlling!==active&&requireState().accounts[controlling]?.controller!==active){
     lock();
     modal.close();
     render();
@@ -525,7 +526,7 @@ function artTile(i) {
 }
 function liveHead() {
   const up = online ? validators() : 0;
-  return `<a href="/network" class="livepulse" title="Open validator console"><span class="pulseicon">${icon('activity', 21)}</span><span><b>${up}/4 Validators</b><small>${!online ? 'Offline' : quorumReady() ? 'Quorum online' : 'Quorum paused'}</small></span><span class="equalizer">${state.validators.map((v) => `<i class="${online && v.online && v.height === state.height ? 'ok' : ''}"></i>`).join('')}</span>${icon('chevron-right', 14)}</a>`;
+  return `<a href="/network" class="livepulse" title="Open validator console"><span class="pulseicon">${icon('activity', 21)}</span><span><b>${up}/4 Validators</b><small>${!online ? 'Offline' : quorumReady() ? 'Quorum online' : 'Quorum paused'}</small></span><span class="equalizer">${requireState().validators.map((v) => `<i class="${online && v.online && v.height === requireState().height ? 'ok' : ''}"></i>`).join('')}</span>${icon('chevron-right', 14)}</a>`;
 }
 function firstSteps() {
   const actions = [
@@ -563,9 +564,9 @@ function firstSteps() {
     </a>`).join('')}</div></section>`;
 }
 function feed() {
-  const blocks = state.blocks.slice(-5).reverse(),
+  const blocks = requireState().blocks.slice(-5).reverse(),
     txs = transactions().slice(0, 5),
-    accs = Object.entries(state.accounts).slice(-5).reverse();
+    accs = Object.entries(requireState().accounts).slice(-5).reverse();
   const tabs = ['blocks', 'transactions', 'accounts']
     .map((item) =>
       btn(
@@ -598,7 +599,7 @@ function feed() {
     <span class="od-hash">${cut(b.hash,6)}</span><div class="push"><b>${num(b.txs.length)} TX</b><small>${b.height ? num(b.votes.length)+' votes' : 'Genesis'}</small></div>
     ${icon('chevron-right',16)}</a>`;
   const listing=homeTab==='blocks'?blocks.map(block).join(''):homeTab==='accounts'?
-    accs.map(([v,ac])=>`<a class="lineitem" href="/explorer/account/${encodeURIComponent(v)}"><span class="tile">${icon('wallet')}</span><div><b>${v===state.treasury?'Test treasury':'Wallet'}</b><small>${cut(v)}</small></div><div class="push">${money(ac.balance)} OTH</div>${icon('chevron-right',15)}</a>`).join(''):
+    accs.map(([v,ac])=>`<a class="lineitem" href="/explorer/account/${encodeURIComponent(v)}"><span class="tile">${icon('wallet')}</span><div><b>${v===requireState().treasury?'Test treasury':'Wallet'}</b><small>${cut(v)}</small></div><div class="push">${money(ac.balance)} OTH</div>${icon('chevron-right',15)}</a>`).join(''):
     txs.map(txRow).join('')||empty('send','No transfers yet',a('/faucet','Get test OTH','arrow-up-right','textlink'));
   const single=homeTab==='blocks'&&blocks.length===1;
   return `<section class="feed"><div class="feedtop"><h2>${icon('activity',24)}${heading('Live feed')}</h2><nav aria-label="Activity type">${tabs}</nav></div>
@@ -607,10 +608,10 @@ function feed() {
   </section>`;
 }
 function home() {
-  const tip = state.blocks.at(-1);
+  const tip = requireState().blocks.at(-1);
   const onlineStatus = quorumReady();
   return `<section class="hero">${atmosphere(true)}<div class="heroText">
- <div class="overline">${badge(onlineStatus ? 'Online' : 'Offline', onlineStatus)}<i></i> Local devnet · v0.7</div>
+ <div class="overline">${badge(onlineStatus ? 'Online' : 'Offline', onlineStatus)}<i></i> Local devnet · v0.11.0 · Build 19</div>
  <h1>Orethium<br><span>Layer one.</span></h1>
  <p>Mine OTH, create tokens and send payments<br class="large"> with post-quantum signatures.</p>
  <div class="actions"><a class="btn primary" href="/wallet">${icon('wallet', 17)}Open wallet</a><a class="btn" href="/explorer">${icon('scan', 17)}Explorer</a><a class="btn" href="/faucet">${icon('droplet', 17)}Faucet</a></div>
@@ -625,14 +626,14 @@ function home() {
             <defs><linearGradient id="od-issued"><stop stop-color="#fff5c3"/><stop offset="1" stop-color="#ffb64c"/></linearGradient></defs>
             <circle cx="72" cy="72" r="68" fill="none" stroke="#b2c2f2" stroke-opacity=".43" stroke-width="4" pathLength="240" stroke-dasharray="1 3"/>
             <circle cx="72" cy="72" r="58" fill="none" stroke="#304366" stroke-width="8"/>
-            <circle cx="72" cy="72" r="58" fill="none" stroke="url(#od-issued)" stroke-width="8" stroke-linecap="round" transform="rotate(-90 72 72)" pathLength="100" stroke-dasharray="${100*state.issued/state.supply} 100"/>
-            <circle cx="72" cy="14" r="4" fill="#fff8cd" transform="rotate(${360*state.issued/state.supply} 72 72)"/>
+            <circle cx="72" cy="72" r="58" fill="none" stroke="url(#od-issued)" stroke-width="8" stroke-linecap="round" transform="rotate(-90 72 72)" pathLength="100" stroke-dasharray="${100*requireState().issued/requireState().supply} 100"/>
+            <circle cx="72" cy="14" r="4" fill="#fff8cd" transform="rotate(${360*requireState().issued/requireState().supply} 72 72)"/>
           </svg>${coin}
         </a>
-        <div><strong>${(100*state.issued/state.supply).toLocaleString('en-US',{maximumFractionDigits:4,roundingMode:'trunc'})}%</strong><small>Of maximum supply</small><b>${money(state.supply)} OTH cap</b></div>
+        <div><strong>${(100*requireState().issued/requireState().supply).toLocaleString('en-US',{maximumFractionDigits:4,roundingMode:'trunc'})}%</strong><small>Of maximum supply</small><b>${money(requireState().supply)} OTH cap</b></div>
       </div>
-      <div class="od-issued"><small>Issued OTH</small><strong>${money(state.issued)}</strong></div>
-      ${kv('Mined to date',money(state.economy.mined)+' OTH')}
+      <div class="od-issued"><small>Issued OTH</small><strong>${money(requireState().issued)}</strong></div>
+      ${kv('Mined to date',money(requireState().economy.mined)+' OTH')}
       <div class="supplyrow"><div>Validators<b>${validators()} / 4</b></div><div>Vote policy<b>${esc(committeeLabel())}</b></div></div>
       ${kv('Standard transfer fee','0 OTH')}${kv('Block height','#'+num(tip.height))}
     </section>
@@ -643,7 +644,7 @@ function home() {
   </div>${meshSummary()}${explainer()}${deepDive()}${buildSection()}`;
 }
 function deepDive() {
-  return inside({state,hybrid:hybridNetwork(),evidence,a,kv,label,money,coin});
+  return inside({state:requireState(),hybrid:hybridNetwork(),evidence,a,kv,label,money,coin});
 }
 function buildSection() {
   return builder({library,btn,a,label,esc});
@@ -652,7 +653,7 @@ function metric(k, val, ic, sub = '') {
   return `<div class="metric"><span>${icon(ic, 17)}${k}</span><b>${val}${sub ? ` <small>${sub}</small>` : ''}</b></div>`;
 }
 function metrics() {
-  return `<section class="metrics chain-totals">${metric('Issued supply', money(state.issued), 'coins', 'OTH')}${metric('Block height', '#' + num(state.height), 'box')}${metric('Validators', validators() + ' <em>/ 4</em>', 'network')}${metric('Wallet default', 'Hybrid', 'shield-check')}</section>`;
+  return `<section class="metrics chain-totals">${metric('Issued supply', money(requireState().issued), 'coins', 'OTH')}${metric('Block height', '#' + num(requireState().height), 'box')}${metric('Validators', validators() + ' <em>/ 4</em>', 'network')}${metric('Wallet default', 'Hybrid', 'shield-check')}</section>`;
 }
 function cards(items) {
   return `<section class="cardgrid">${items.map(([key, ic, desc]) => `<a class="appcard" href="/${key}">${spotlight.some((v) => v[0] === key) ? artTile(spotlight.find((v) => v[0] === key)[3]) : '<span class="tile">' + icon(ic, 24) + '</span>'}<span>${icon('arrow-up-right')}</span><h3>${pages[key]}</h3><p>${desc}</p></a>`).join('')}</section>`;
@@ -672,9 +673,9 @@ function txRow(t,view) {
   return `<a class="lineitem" href="/explorer/tx/${t.id}"><span class="tile">${icon(act.type === 'transfer' ? (out ? 'arrow-up-right' : 'arrow-down-left') : 'activity', 18)}</span><div><b>${pretty(act.type)}</b><small>${cut(t.id, 7)}</small></div><div class="push"><b>${act.amount !== undefined ? money(act.amount) + ' ' + esc(spec) : '#' + t.height}</b><small>${when(t.time)}</small></div>${icon('chevron-right', 15)}</a>`;
 }
 function explorer() {
-  return explorerView({state,esc,kv,money,num,copied,cut,pretty,actionDetails,transactions});
+  return explorerView({state:requireState(),esc,kv,money,num,copied,cut,pretty,actionDetails,transactions});
 }
-function policyView(t,detail=false){return destinations(t,state.pools[t.symbol],me(),{esc,kv,copied},detail)}
+function policyView(t,detail=false){return destinations(t,requireState().pools[t.symbol],me(),{esc,kv,copied},detail)}
 function actionDetails(action) {
   if(action.type==='atomicPayout'||action.type==='atomicTransfer')return kv('Commitment',copied(action.plan))+
     kv('Instruction',num(action.part+1)+' / '+num(action.parts))+kv('Deadline',when(action.until))+
@@ -693,7 +694,7 @@ function actionDetails(action) {
       kv('Deadline',new Date(action.expiresAt).toLocaleString());
   }
   if(action.type==='executeChange'||action.type==='voteChange'){
-    const p=state.changes?.[action.id];
+    const p=requireState().changes?.[action.id];
     if(p?.terms)return kv('Action',action.type==='voteChange'?(action.yes?'Vote yes':'Vote no'):'Settle proposal')+kv('Proposal',esc(p.title))+kv('ID',copied(action.id))+
       (p.terms.to?kv('Grant',money(p.terms.amount)+' OTH')+kv('Beneficiary',copied(p.terms.to,0))+kv('Refund wallet',copied(p.author,0)):kv('Change','Adaptive proof target · 18 to 22 bits'));
   }
@@ -711,7 +712,7 @@ function actionDetails(action) {
       (credit?kv('Your credit',money(credit)+' OTH'):'')+
       payoutDetails(action.payments,{kv,money,copied});
   }
-  const profile = action.type==='createToken' ? profileView({...action,profile:state.tokens[action.symbol]?.profile||action.profile},true)+policyView(action,true) : '';
+  const profile = action.type==='createToken' ? profileView({...action,profile:requireState().tokens[action.symbol]?.profile||action.profile},true)+policyView(action,true) : '';
   return profile + Object.entries(action)
     .filter(([k])=>!['profile','creatorFeeBps','tiered','feePolicy'].includes(k))
     .filter(([k]) => k !== 'network')
@@ -731,13 +732,13 @@ function actionDetails(action) {
                   ? v / 86400000 + ' days'
                   : Array.isArray(v)
                     ? v.map((s) => literal(s)).join('<br>')
-                    : literal(v),
+                    : literal(String(v)),
       ),
     )
     .join('');
 }
 function controlledAccounts(){
-  return Object.keys(state.accounts).filter(k=>state.accounts[k].controller===active && validAddress(k));
+  return Object.keys(requireState().accounts).filter(k=>requireState().accounts[k].controller===active && validAddress(k));
 }
 function walletPage() {
   if(storageDamaged)return head('Personal vault','Wallet')+
@@ -765,7 +766,7 @@ function walletPage() {
   );
   const owned=controlledAccounts();
   const controlled=owned.length?select('controlled','Sign for',[active,...owned].map(x=>[x,x]),me()):'';
-  return walletLayout({state,wallet,w,me:me(),active,online,signature:signatureLabel(wallet),top,
+  return walletLayout({state:requireState(),wallet,w,me:me(),active,online,signature:signatureLabel(wallet),top,
     pick,controlled,recent:wallet ? myTx() : [],coin,esc,money,a,btn,icon,mini,copied,cut,form,
     field,tokenLogo,txRow,when,hybrid:fastNetwork()});
 }
@@ -788,7 +789,7 @@ function refreshWalletView(){
 }
 const walletPanel=walletDialogs({modal,popup,btn,field,form,icon,validAddress,money,esc,to,a,downloadJson});
 function netPage() {
-  const blocks = state.blocks;
+  const blocks = requireState().blocks;
   return (
     head(
       'Validator console',
@@ -807,9 +808,9 @@ function netPage() {
 
     metrics() +
     `<div class="split"><div class="panel">${mini('network', 'Validators', badge(validators() + '/4 online', quorumReady()))}
- ${state.validators.map((v) => `<div class="lineitem node"><span class="tile">${icon('server')}</span><div><b>Validator 0${v.id}</b><small>${copied(v.identity, 8)}</small></div><div class="push">${badge(online ? (v.online ? 'Online' : 'Stopped') : 'Unknown', online && v.online)}<small>Block #${v.height}</small></div>${btn('validator', v.online ? 'Stop' : 'Start', v.online ? 'pause' : 'play', 'btn compact', `data-id="${v.id}" data-mode="${v.online ? 'stop' : 'start'}"`)}</div>`).join('')}
+ ${requireState().validators.map((v) => `<div class="lineitem node"><span class="tile">${icon('server')}</span><div><b>Validator 0${v.id}</b><small>${copied(v.identity, 8)}</small></div><div class="push">${badge(online ? (v.online ? 'Online' : 'Stopped') : 'Unknown', online && v.online)}<small>Block #${v.height}</small></div>${btn('validator', v.online ? 'Stop' : 'Start', v.online ? 'pause' : 'play', 'btn compact', `data-id="${v.id}" data-mode="${v.online ? 'stop' : 'start'}"`)}</div>`).join('')}
  <p class="hint">One node can stop without interrupting transfers. Restart stopped validators to restore quorum.</p></div>
- <div class="panel">${mini('scan', 'Chain status')}${kv('Chain ID', esc(state.chainId))}${kv('Genesis', copied(blocks[0].hash))}${kv('State root', copied(blocks.at(-1).stateRoot))}${kv('Finalized transactions', num(transactions().length))}${kv('Treasury', linkAcct(state.treasury))}${kv('Treasury balance', money(state.accounts[state.treasury].balance) + ' OTH')}${kv('Committee', '4 peers · 3 votes')}${btn('checkpoint', 'Propose empty block', 'box')}</div></div>` +
+ <div class="panel">${mini('scan', 'Chain status')}${kv('Chain ID', esc(requireState().chainId))}${kv('Genesis', copied(blocks[0].hash))}${kv('State root', copied(blocks.at(-1).stateRoot))}${kv('Finalized transactions', num(transactions().length))}${kv('Treasury', linkAcct(requireState().treasury))}${kv('Treasury balance', money(requireState().accounts[requireState().treasury].balance) + ' OTH')}${kv('Committee', '4 peers · 3 votes')}${btn('checkpoint', 'Propose empty block', 'box')}</div></div>` +
     devnetHistory() + networkTools()
   );
 }
@@ -885,7 +886,7 @@ function pilotMeshBody(summary){
   const live=!!(s?.connected&&s.quorum===5&&s.profile==='testnet'&&peers?.length===7);
   const points=[[330,224],[218,77],[442,77],[565,224],[442,371],[218,371],[95,224]];
   const nodes=points.map(([x,y],i)=>{
-    const record=live&&peers.find(p=>p.id===i+1);
+    const record=live?peers.find(p=>p.id===i+1):undefined;
     const synced=!!record?.ready&&record.height===s.height&&record.hash===s.tip;
     const reader=synced&&record.index===s.sourceIndex;
     const name=reader?'Reader':synced?'Synced':!live?'Unknown':!record?.ready?'Offline':'Behind';
@@ -923,9 +924,9 @@ function pilotMeshBody(summary){
     <div class="actions">${action}${a('/wallet?net=testnet','Test wallet','wallet','textlink')}</div></div>`;
 }
 function devnetMeshBody() {
-  const { validators: vs, economy: e } = state;
+  const { validators: vs, economy: e } = requireState();
   const up = validators(), ready = quorumReady();
-  const active = (v) => online && v.online && v.height === state.height;
+  const active = (v) => online && v.online && v.height === requireState().height;
   const leader = ready && vs.find((v) => v.leader && active(v));
   const points = [[300,96],[507,201],[300,306],[93,201]];
   let links = 0, wires = '';
@@ -934,7 +935,7 @@ function devnetMeshBody() {
     const ok = active(u) && active(v) && u.links?.includes(v.id) && v.links?.includes(u.id);
     const path = `M${x} ${y+7}L${a} ${b+7}`;
     if(ok) links++;
-    wires += `<g class="${ok ? 'wireon' : 'wireoff'} ${[v,u].includes(leader) ? 'leadRay' : 'peerRay'}">
+    wires += `<g class="${ok ? 'wireon' : 'wireoff'} ${leader&&[v,u].includes(leader) ? 'leadRay' : 'peerRay'}">
       <path d="${path}" class="m-track"/><path d="${path}" class="m-trace"/>
       ${ok ? `<path class="m-packet" d="${path}" pathLength="200"/>` : ''}</g>`;
   }));
@@ -967,9 +968,9 @@ function devnetMeshBody() {
 const compactOth = (n) =>
   (n / 1e6).toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 2 });
 function stakingStudio() {
-  const e = state.economy,
+  const e = requireState().economy,
     ac = account(),
-    rewards = stakingRewards(state, me()),
+    rewards = stakingRewards(requireState(), me()),
     attendance = e.participation,
     v = e.validators,
     d = ac.delegations || {};
@@ -977,8 +978,8 @@ function stakingStudio() {
     item.id,
     'V0' + item.id + ' · ' + money(item.delegated) + ' OTH delegated',
   ]);
-  const stake = Object.values(state.accounts).reduce((sum, a) => sum + a.staked, 0),
-    remaining = e.epochLength - (state.height % e.epochLength);
+  const stake = Object.values(requireState().accounts).reduce((sum, a) => sum + a.staked, 0),
+    remaining = e.epochLength - (requireState().height % e.epochLength);
   const columns = ['Self bond', 'Active delegation', 'Your bond', 'Slashed'];
   const positions = v.map((x) => {
     const values = [x.selfStake, x.active, d[x.id]?.amount, x.slashed];
@@ -1048,9 +1049,9 @@ function stakingStudio() {
   );
 }
 function networkTools() {
-  const e = state.economy,
+  const e = requireState().economy,
     rows = Object.values(e.evidence);
-  return `<div class="split below">${panel('shield-check', 'Peer security', kv('Node keys', 'AES-256-GCM') + kv('Key protection', state.vault === 'windows-user' ? 'Windows user' : 'Passphrase') + kv('Key establishment', 'X25519MLKEM768') + kv('Transport', 'TLS 1.3') + kv('Peer identity', committeeLabel()) + kv('Network ID', copied(state.network, 11)) + kv('Genesis pin', copied(state.blocks[0].hash, 11)) + `<p class="hint">Six local connections are possible. Peer membership is provisioned at genesis. The browser uses loopback HTTP on this computer.</p><div class="actions">${a('/api/snapshot', 'Export snapshot', 'download')}${a('/developers/snapshots', 'Verify offline', 'arrow-up-right', 'textlink')}</div>`)}
+  return `<div class="split below">${panel('shield-check', 'Peer security', kv('Node keys', 'AES-256-GCM') + kv('Key protection', requireState().vault === 'windows-user' ? 'Windows user' : 'Passphrase') + kv('Key establishment', 'X25519MLKEM768') + kv('Transport', 'TLS 1.3') + kv('Peer identity', committeeLabel()) + kv('Network ID', copied(requireState().network, 11)) + kv('Genesis pin', copied(requireState().blocks[0].hash, 11)) + `<p class="hint">Six local connections are possible. Peer membership is provisioned at genesis. The browser uses loopback HTTP on this computer.</p><div class="actions">${a('/api/snapshot', 'Export snapshot', 'download')}${a('/developers/snapshots', 'Verify offline', 'arrow-up-right', 'textlink')}</div>`)}
  ${panel(
    'scale',
    'Double-vote reports',
@@ -1080,8 +1081,8 @@ function hiddenId(id, key = 'id') {
   return `<input name="${key}" type="hidden" value="${esc(id)}">`;
 }
 function vaultsPage() {
-  const vaults = Object.values(state.multisigs).filter((v) => v.members.includes(me()));
-  const payments = Object.values(state.payments).filter((x) => vaults.some((v) => v.id === x.vault));
+  const vaults = Object.values(requireState().multisigs).filter((v) => v.members.includes(me()));
+  const payments = Object.values(requireState().payments).filter((x) => vaults.some((v) => v.id === x.vault));
   return (
     head(
       'Smart wallets',
@@ -1108,7 +1109,7 @@ function vaultsPage() {
           payments
             .reverse()
             .map((p) => {
-              const v = state.multisigs[p.vault],
+              const v = requireState().multisigs[p.vault],
                 expired = p.expiresAt <= Date.now(),
                 active = p.status === 'pending' && !expired;
               return `<div class="record"><h3>${money(p.amount)} OTH · ${active ? 'Awaiting votes' : p.status === 'pending' ? 'Expired' : esc(p.status)}</h3>${kv('To', copied(p.to, 0))}${kv('Vault', copied(v.id))}${kv('Approvals', p.approvals.length + ' / ' + v.threshold)}${kv('Expires', when(p.expiresAt))}${active ? `<div class="actions">${!p.approvals.includes(me()) ? btn('approvePayment', 'Approve payment', 'check', 'btn primary', `data-id="${p.id}"`) : ''}${me() === p.proposer ? btn('cancelPayment', 'Cancel', 'x', 'btn', `data-id="${p.id}"`) : ''}</div>` : ''}</div>`;
@@ -1131,7 +1132,7 @@ function vaultsPage() {
 }
 function rotatePage() {
   const r = account().rotation;
-  const waiting = Object.entries(state.accounts).filter(
+  const waiting = Object.entries(requireState().accounts).filter(
     ([, v]) => v.rotation?.newKey === active && v.rotation.expiresAt > Date.now(),
   );
   return (
@@ -1174,8 +1175,8 @@ function rotatePage() {
   );
 }
 function sponsorPage() {
-  const e = state.economy,
-    grants = Object.values(state.sponsorships).filter((x) => [x.beneficiary, x.sponsor].includes(me()));
+  const e = requireState().economy,
+    grants = Object.values(requireState().sponsorships).filter((x) => [x.beneficiary, x.sponsor].includes(me()));
   return (
     head(
       'Smart wallets',
@@ -1203,7 +1204,7 @@ function sponsorPage() {
           'Network fees',
           kv('Per relay', money(e.fee) + ' OTH') +
             kv('Total collected', money(e.fees) + ' OTH') +
-            kv('Destination', linkAcct(state.treasury)),
+            kv('Destination', linkAcct(requireState().treasury)),
         ),
       panel(
         'users',
@@ -1227,8 +1228,8 @@ function assetDirectory(rows, mode, renderBody) {
   const markets = mode !== 'tokens';
   const label = markets ? 'Find a market' : 'Find an asset';
   const cards = rows.map((entry, index) => {
-    const t = markets ? state.tokens[entry.symbol] : entry;
-    const reserve = markets ? money(entry.oth) + ' OTH' : money(t.supply);
+    const t = markets ? requireState().tokens[entry.symbol] : entry;
+    const reserve = markets ? money('oth' in entry?entry.oth:0) + ' OTH' : money(t.supply);
     const title = markets ? 'OTH reserve' : 'Supply';
     return `<details class="market-entry" name="asset-list" data-ticker="${esc(t.symbol)}"${mode==='swap'&&index===0?' open':''}>
       <summary>${tokenLogo(t,true)}<span class="market-name"><b>${esc(t.symbol)}</b><small>${esc(t.name)}</small></span>
@@ -1249,14 +1250,14 @@ function filterDirectory(input) {
   let count = 0;
   for (const row of index.querySelectorAll('.market-entry')) {
     row.hidden = ![row.dataset.ticker, row.querySelector('.market-name small').textContent]
-      .some(text => text.toLowerCase().includes(query));
+      .some(text => text?.toLowerCase().includes(query));
     if (!row.hidden) count++;
   }
   index.querySelector('output').textContent = String(count);
   index.querySelector('[data-market-empty]').hidden = count > 0;
 }
 function launchpad() {
-  const pools = Object.values(state.pools).reverse();
+  const pools = Object.values(requireState().pools).reverse();
   return (
     studioHeader(true) + studio({field,amt,launch:true,unlocked:!!wallet}) +
     '<div class="split below">' + (
@@ -1362,8 +1363,8 @@ function handoff() {
       'Wallet handoff',
       'Prepare an unsigned transfer here. Use the extension or mobile wallet to review and sign offline. Bring back only the signed transaction.',
     ) +
-    `<div class="notice">${icon('shield-check', 19)}<span>Network ID</span>${copied(state.network, 0)}</div><div class="split"><div class="stack">${panel('file-text', '01 · Build a request', form('prepare', to('from', 'Sender address') + to() + amt() + `<label>Optional memo<input name="memo" maxlength="120"></label>`, 'Create unsigned request', 'The builder reads the next nonce from the current account. No wallet secret is required.'))}</div>
- <div class="stack">${panel('fingerprint', '02 · Return the signed file', form('offline', fileField('packet', 'Signed JSON file', false) + `<label>Or paste signed JSON<textarea name="signed" spellcheck="false" rows="5" placeholder="OTH-SIGNED-1"></textarea></label>`, 'Verify and simulate', 'Never paste a seed, password, vault backup or private key. Only signed native OTH transfers are accepted.'))}
+    `<div class="notice">${icon('shield-check', 19)}<span>Network ID</span>${copied(requireState().network, 0)}</div><div class="split"><div class="stack">${panel('file-text', '01 · Build a request', form('prepare', to('from', 'Sender address') + to() + amt() + `<label>Optional memo<input name="memo" maxlength="120"></label>`, 'Create unsigned request', 'The builder reads the next nonce from the current account. No wallet secret is required.'))}${panel('layers-3','Batch request',form('prepareBatch',to('from','Sender address')+'<label>Up to 64 recipients<textarea name="recipients" required rows="4" placeholder="OTH… 1.25"></textarea></label><label>Optional memo<input name="memo" maxlength="120"></label>','Create batch request','One address and OTH amount per line. Hybrid 04 wallets only.'))}</div>
+ <div class="stack">${panel('fingerprint', '02 · Return the signed file', form('offline', fileField('packet', 'Signed JSON file', false) + `<label>Or paste signed JSON<textarea name="signed" spellcheck="false" rows="5" placeholder="OTH-SIGNED-1"></textarea></label>`, 'Verify and simulate', 'Never paste a seed, password, vault backup or private key. Use a supported signed action. Batch payments require Hybrid 04.'))}
  ${panel('wallet', 'Wallet clients', `<p>Use the offline wallet built for the browser extension, Android or iOS. Compare the complete destination, network ID and amount on both devices.</p>${a('/developers/wallet-clients', 'Installation and handoff', 'arrow-up-right', 'textlink')}`)}</div></div>`
   );
 }
@@ -1372,36 +1373,27 @@ function contractCheck(c) {
 }
 async function extraForm(op, d, f) {
   switch (op) {
+    case 'prepareBatch':
     case 'prepare': {
-      const from = d.from.trim(),
-        to = d.to.trim();
-      if (!validAddress(from) || !validAddress(to) || from === to)
-        throw Error('Use two distinct valid wallet addresses.');
+      const from = d.from.trim(), network=requireState().network;
+      if (!validAddress(from)) throw Error('Use a valid sender address.');
+      const action=op==='prepareBatch'
+        ? {type:'multiTransfer',network,memo:d.memo.trim(),payments:parsePayouts({...d,delivery:'multi'},units,from).payments}
+        : {type:'transfer',network,memo:d.memo.trim(),to:d.to.trim(),amount:units(d.amount)};
       const next = await rpc('account/' + from);
       if (!f.isConnected) return;
       const current=textFields(f);
-      if (['from','to','amount','memo'].some(key=>current[key]!==d[key]))
+      if (network!==requireState().network||['from','to','amount','memo','recipients'].some(key=>current[key]!==d[key]))
         throw Error('Transfer changed. Build the request again.');
-      requestHandoff = {
-        format: 'OTH-REQUEST-1',
-        chainId: state.chainId,
-        from,
-        nonce: next.nonce + 1,
-        action: {
-          type: 'transfer',
-          to,
-          amount: units(d.amount),
-          memo: d.memo.trim(),
-          network: state.network,
-        },
-      };
+      requestHandoff = readHandoff({format:'OTH-REQUEST-1',chainId:requireState().chainId,from,nonce:next.nonce+1,action},from,validAddress,true);
+      const reviewed=requestHandoff.action;
       popup(
         'Unsigned transfer',
         kv('Sender', copied(from, 0)) +
           kv('Next nonce', requestHandoff.nonce) +
-          kv('Recipient', copied(to, 0)) +
-          kv('Amount', money(requestHandoff.action.amount) + ' OTH') +
-          `<div class="example"><div>Request${btn('copycode', 'Copy', 'copy', 'textlink')}</div><pre><code>${esc(JSON.stringify(requestHandoff, null, 2))}</code></pre></div>` +
+          (reviewed.type==='transfer'?kv('Recipient',copied(reviewed.to,0))+kv('Amount',money(reviewed.amount)+' OTH'):
+            reviewed.type==='multiTransfer'?payoutDetails(reviewed.payments,{kv,money,copied}):'') +
+          `<div class="example"><div>Request${btn('copycode', 'Copy', 'copy', 'textlink')}</div><pre><code>${esc(JSON.stringify(requestHandoff))}</code></pre></div>` +
           btn('downloadRequest', 'Download request', 'download', 'btn primary'),
       );
       return;
@@ -1428,15 +1420,16 @@ async function extraForm(op, d, f) {
       const tx = packet?.txs?.[0];
       if (
         packet?.format !== 'OTH-SIGNED-1' ||
-        packet.chainId !== state.chainId ||
+        packet.chainId !== requireState().chainId ||
         !Array.isArray(packet.txs) ||
         packet.txs.length !== 1 ||
-        tx?.action?.type !== 'transfer' ||
-        tx.action.network !== state.network ||
-        Object.keys(tx).sort().join(',') !== 'action,chainId,from,id,nonce,publicKey,signature' ||
-        Object.keys(tx.action).some((x) => !['type', 'network', 'amount', 'to', 'memo'].includes(x))
+        tx?.action?.network !== requireState().network ||
+        tx.chainId !== requireState().chainId ||
+        Object.keys(tx).sort().join(',') !== 'action,chainId,from,id,nonce,publicKey,signature'
       )
         throw Error('Choose one signed transfer for this network.');
+      readHandoff({format:'OTH-REQUEST-1',chainId:tx.chainId,from:tx.from,nonce:tx.nonce,action:tx.action},
+        tx.from,validAddress,atob(tx.publicKey).charCodeAt(0)===4);
       const check = await rpc('simulate', { txs: [tx] });
       if (!unchanged()) return;
       signedHandoff = tx;
@@ -1482,17 +1475,17 @@ async function extraForm(op, d, f) {
     }
     case 'launch': {
       ensureWallet();
-      const definition=studioAction(f,units,state,me()), {symbol,supply}=definition,
+      const definition=studioAction(f,units,requireState(),me()), {symbol,supply}=definition,
         
         token = units(d.token),
         oth = units(d.oth);
       if (token > supply) throw Error('Market allocation exceeds the new supply.');
-      if (state.tokens[symbol] || symbol === 'OTH') throw Error('Ticker already reserved.');
+      if (requireState().tokens[symbol] || symbol === 'OTH') throw Error('Ticker already reserved.');
       const batch = [
         definition,
         { type: 'createPool', symbol, token, oth },
       ];
-      pending = { batch, from: me(), nonce: account().nonce + 1, tip:state.blocks.at(-1).hash };
+      pending = { batch, from: me(), nonce: account().nonce + 1, tip:requireState().blocks.at(-1).hash };
       popup(
         'Launch and lock liquidity',
         kv('Sender', copied(me(), 0)) +
@@ -1539,8 +1532,8 @@ function studioHeader(launch=false) {
   (wallet ? a('/wallet',cut(me(),9),'wallet','textlink'):a('/wallet','Open wallet','wallet','textlink'))+'</div>';
 }
 function tokenPage() {
-  const nfts = Object.values(state.nfts),
-    tokens = Object.values(state.tokens),
+  const nfts = Object.values(requireState().nfts),
+    tokens = Object.values(requireState().tokens),
     owned = nfts.filter((n) => n.owner === me());
   const isNft = location.pathname.endsWith('/collectibles');
   const mainHead = isNft ? head('Asset studio','Collectibles','Issue a unique collectible or transfer one from your wallet.')+
@@ -1589,7 +1582,7 @@ function tokenPage() {
     );
   const issuer=studio({field,amt,unlocked:!!wallet});
   const selected=new URLSearchParams(location.search).get('asset');
-  if (selected !== null && !Object.hasOwn(state.tokens, selected)) {
+  if (selected !== null && !Object.hasOwn(requireState().tokens, selected)) {
     return mainHead + panel('coins', 'Token unavailable',
       '<p>This symbol is missing from the current ledger. Select an issued asset to see its balance or transfer tokens.</p>' +
       a('/tokens', 'Browse assets', 'arrow-right', 'textlink'));
@@ -1612,8 +1605,8 @@ function tokenPage() {
         ),
       )
     : '';
-  if(selected && Object.hasOwn(state.tokens,selected)){
-    const t=state.tokens[selected];
+  if(selected && Object.hasOwn(requireState().tokens,selected)){
+    const t=requireState().tokens[selected];
     const history=transactions().filter(x=>x.action.symbol===selected);
     const issued=history.find(x=>x.action.type==='createToken');
     return head('Token profile',esc(t.name),'Inspect the issuing wallet, fixed supply and distribution of swap fees.')+
@@ -1633,19 +1626,19 @@ function tokenPage() {
         assetDirectory(tokens, 'tokens', t =>
           profileView(t) + kv('Issuer',linkAcct(t.owner)) + kv('Supply',money(t.supply)) +
           kv('Your balance',money(t.balances[me()])) + policyView(t) +
-          `<div class="market-links">${a('/explorer/token/'+t.symbol,'Explorer','chart-no-axes-combined','textlink')}${a('/tokens?asset='+t.symbol,'View token','arrow-up-right','textlink receiptlink')}${a('/swap?market='+t.symbol,state.pools[t.symbol]?'View market':'Liquidity','arrow-right','textlink')}</div>`
+          `<div class="market-links">${a('/explorer/token/'+t.symbol,'Explorer','chart-no-axes-combined','textlink')}${a('/tokens?asset='+t.symbol,'View token','arrow-up-right','textlink receiptlink')}${a('/swap?market='+t.symbol,requireState().pools[t.symbol]?'View market':'Liquidity','arrow-right','textlink')}</div>`
         ) || empty('coins','No tokens issued','Your first signed token will appear here.'),
       )+'</div>'
   );
 }
 function exchangePage() {
   const selected = new URLSearchParams(location.search).get('market');
-  const unavailable = selected !== null && !Object.hasOwn(state.pools, selected);
-  const pools = Object.values(state.pools).sort((a, b) =>
+  const unavailable = selected !== null && !Object.hasOwn(requireState().pools, selected);
+  const pools = Object.values(requireState().pools).sort((a, b) =>
     Number(b.symbol === selected) - Number(a.symbol === selected));
-  const mine = Object.values(state.tokens).filter(t =>
-    t.owner === me() && !state.pools[t.symbol] && (!unavailable || t.symbol === selected));
-  const notice = Object.hasOwn(state.tokens, selected)
+  const mine = Object.values(requireState().tokens).filter(t =>
+    t.owner === me() && !requireState().pools[t.symbol] && (!unavailable || t.symbol === selected));
+  const notice = selected!==null && Object.hasOwn(requireState().tokens, selected)
     ? esc(selected) + ' has no OTH liquidity pool. Only its issuer can open one.'
     : 'The requested market is missing from this ledger.';
   return (
@@ -1717,7 +1710,7 @@ function exchangePage() {
   );
 }
 function quote(data) {
-  return swapEstimate(state.pools[data.symbol],data.side,units(data.amount),data.slip);
+  return swapEstimate(requireState().pools[data.symbol],data.side,units(data.amount),data.slip);
 }
 function govPage() {
   return (
@@ -1740,7 +1733,7 @@ function govPage() {
       panel(
         'list-filter',
         'Proposals',
-        Object.values(state.proposals)
+        Object.values(requireState().proposals)
           .reverse()
           .map((p) => {
             const voted = Object.hasOwn(p.votes, me()),
@@ -1753,7 +1746,7 @@ function govPage() {
   );
 }
 function agentPage() {
-  const groups = Object.values(state.grants).filter((g) => g.owner === me() || g.agent === me());
+  const groups = Object.values(requireState().grants).filter((g) => g.owner === me() || g.agent === me());
   return (
     head(
       'Scoped permissions',
@@ -1797,11 +1790,11 @@ function agentPage() {
 }
 function fastNetwork() {return state?.validatorKeys?.length===4 && state.validatorKeys.every(x=>atob(x).charCodeAt(0)===4)}
 function hybridNetwork() {
-  return state.validatorKeys.length===4 && state.validatorKeys.every(x=>[3,4].includes(atob(x).charCodeAt(0)));
+  return requireState().validatorKeys.length===4 && requireState().validatorKeys.every(x=>[3,4].includes(atob(x).charCodeAt(0)));
 }
 const committeeLabel=()=>hybridNetwork()?'Hybrid · 2 of 2':'ML-DSA-65';
 async function checkCurrentCertificate(signal) {
-  const current=state;
+  const current=requireState();
   const pin=JSON.parse(localStorage.getItem(checkpointKey)||'null');
   if(!pin||pin.genesis!==current.blocks[0].hash||pin.tip!==current.blocks.at(-1).hash)throw Error('Check your network pin before signing.');
   const [committee,block]=await Promise.all([rpc('committee',null,signal),rpc('block/'+current.height,null,signal)]);
@@ -1812,17 +1805,17 @@ async function checkCurrentCertificate(signal) {
 function securityPage() {
   if(location.pathname==='/security/shield')return shieldPage({...studioContext(),from:me(),signer:wallet?.address});
   if(location.pathname==='/security/sign-in')return identityPage(studioContext());
-  if(location.pathname==='/security/safe')return safePage({algorithm:wallet?.algorithm,state,head,a,from:me(),wallet:!!wallet,money,copied,icon});
-  if(location.pathname==='/security/agility')return agilityPage({head,state,panel,icon,a,kv,copied});
+  if(location.pathname==='/security/safe')return safePage({algorithm:wallet?.algorithm,state:requireState(),head,a,from:me(),wallet:!!wallet,money,copied,icon});
+  if(location.pathname==='/security/agility')return agilityPage({head,state:requireState(),panel,icon,a,kv,copied});
   const acc = spendingView();
   return (
     head('Wallet policies', 'Security', 'Protect outgoing OTH payments and prepare for key recovery.') +
-    '<section class="deskbar"><strong>Network pin</strong>'+copied(state.blocks[0].hash,10)+'<small>Saved on first use · Height #'+state.height+'</small>'+a('/security/shield','Open shield','shield','textlink')+a('/security/agility','Rotate test keys','shield-check','textlink')+'</section>'+
+    '<section class="deskbar"><strong>Network pin</strong>'+copied(requireState().blocks[0].hash,10)+'<small>Saved on first use · Height #'+requireState().height+'</small>'+a('/security/shield','Open shield','shield','textlink')+a('/security/agility','Rotate test keys','shield-check','textlink')+'</section>'+
     `<section class="agility chainproof">
       <div class="ag-hero">
         <div class="ag-seal" aria-hidden="true"><div><span>${icon('shield-check',44)}<b>${hybridNetwork()?'2 / 2':'1 / 1'}</b></span></div></div>
         <div class="ag-intro">
-          <div class="eyebrow">${icon('network',16)} Local consensus · Block #${state.height}</div>
+          <div class="eyebrow">${icon('network',16)} Local consensus · Block #${requireState().height}</div>
           <h2>${hybridNetwork()?'Two signatures per vote':'Single-signature committee'}</h2>
           <p>${hybridNetwork()?'At least three validators sign each block with both key families. One valid signature alone cannot authorize a vote.':'This test committee uses ML-DSA-65. Your wallet protection is selected separately.'}</p>
           <div class="ag-family">
@@ -1857,7 +1850,7 @@ function securityPage() {
           'users',
           'Guardians',
           kv('Current threshold', `${acc.threshold || 0} of ${acc.guardians?.length || 0}`) +
-            (acc.threshold>(acc.guardians?.length??0)?'<p class="hint" role="alert">Recovery unavailable. A guardian changed keys. Register enough independent guardians to restore your threshold.</p>':'')+
+            ((acc.threshold??0)>(acc.guardians?.length??0)?'<p class="hint" role="alert">Recovery unavailable. A guardian changed keys. Register enough independent guardians to restore your threshold.</p>':'')+
             (acc.guardians || []).map((v, i) => kv('Guardian ' + (i + 1), copied(v))).join('') +
             form(
               'guardians',
@@ -1914,16 +1907,16 @@ function paymentIndex(address) {
 const invoiceWarning='Local invoice history is unreadable. Preserve this browser profile before restoring your invoice records.';
 function savedInvoices(){
   try{
-    const rows=JSON.parse(localStorage.getItem('oth.invoices.'+state.network+'.'+me())??'[]');
+    const rows=JSON.parse(localStorage.getItem('oth.invoices.'+requireState().network+'.'+me())??'[]');
     if(Array.isArray(rows)&&rows.every(inv=>inv&&Number.isSafeInteger(inv.units)&&inv.units>0&&
-      inv.units<=state.supply&&typeof inv.memo==='string'&&inv.memo.length>0&&inv.memo.length<=120&&
+      inv.units<=requireState().supply&&typeof inv.memo==='string'&&inv.memo.length>0&&inv.memo.length<=120&&
       inv.memo.isWellFormed()&&!/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(inv.memo)&&
       (inv.recipient===undefined||inv.recipient===me())))return rows;
   }catch{/* Never replace an unreadable history with a new list. */}
   return null;
 }
 function paymentPage() {
-  if(['/payments/batch','/payments/escrow'].includes(location.pathname))return paymentTools({state,from:me(),hybrid:[3,4].includes(wallet?.algorithm)||fastNetwork(),form,head,tabs,split,kv,panel,money,field,to,amt,copied,btn,a});
+  if(['/payments/batch','/payments/escrow'].includes(location.pathname))return paymentTools({state:requireState(),from:me(),hybrid:[3,4].includes(wallet?.algorithm??0)||fastNetwork(),form,head,tabs,split,kv,panel,money,field,to,amt,copied,btn,a});
   const q = new URLSearchParams(location.search);
   const receiver = q.get('to'),
     memo = q.get('memo') || '',
@@ -1939,7 +1932,7 @@ function paymentPage() {
     ),
   );
   let paid;
-  if(receiver&&memo&&q.get('network')===state.network){
+  if(receiver&&memo&&q.get('network')===requireState().network){
     try{paid=paymentIndex(receiver)(units(value),memo)}catch{/* Invalid amounts are rejected on review. */}
   }
   const pay = receiver
@@ -1981,7 +1974,7 @@ async function invoice(inv) {
   const url = new URL('/payments', location.origin);
   url.search = new URLSearchParams({
     to: inv.recipient || me(),
-    network: state.network,
+    network: requireState().network,
     amount: String(inv.units / 1e6),
     memo: inv.memo,
   }).toString();
@@ -1991,7 +1984,7 @@ async function invoice(inv) {
   );
 }
 function contractPage() {
-  const existing = Object.values(state.contracts);
+  const existing = Object.values(requireState().contracts);
   return (
     head(
       'WebAssembly',
@@ -2007,9 +2000,9 @@ function contractPage() {
           select(
             'sample',
             'Template',
-            state.examples.map((e, i) => [i, e.name]).concat([['custom', 'Custom compatible WASM']]),
+            requireState().examples.map((e, i) => [i, e.name]).concat([['custom', 'Custom compatible WASM']]),
           ) +
-            `<div id="moduleInfo"><p class="hint">${esc(state.examples[0].description)}</p></div>` +
+            `<div id="moduleInfo"><p class="hint">${esc(requireState().examples[0].description)}</p></div>` +
             field('name', 'Unique program name', 'My counter', 'text', 'maxlength="40"'),
           'Review deployment',
           'Programs expose a single integer state. Any wallet may call a public program.',
@@ -2074,7 +2067,7 @@ const flow = [
   ],
 ];
 function explainer() {
-  return `<section class="learnintro stellarIntro"><div class="sectionline"><h2>${heading('How a payment works')}</h2>${route() === 'learn' ? a('/developers/transactions', 'Signing guide', 'arrow-up-right', 'textlink') : a('/learn', 'Learn more', 'arrow-up-right', 'textlink')}</div>${journey(flow, state, online, quorumReady(), validatorArt('p'))}</section>`;
+  return `<section class="learnintro stellarIntro"><div class="sectionline"><h2>${heading('How a payment works')}</h2>${route() === 'learn' ? a('/developers/transactions', 'Signing guide', 'arrow-up-right', 'textlink') : a('/learn', 'Learn more', 'arrow-up-right', 'textlink')}</div>${journey(flow, requireState(), online, quorumReady(), validatorArt('p'))}</section>`;
 }
 // Only guide copy passes through this formatter. Treat every segment as plain text.
 function guideCopy(value){
@@ -2085,9 +2078,9 @@ function factNote(glyph,lead,body){
   return `<div class="fact-note">${icon(glyph,18)}<p><strong>${esc(lead)}</strong> ${guideCopy(body)}</p></div>`;
 }
 function learnPage() {
-  const leader=quorumReady()&&state.validators.find(v=>v.leader&&v.online&&v.height===state.height);
-  const total = state.issued,
-    treasury = state.accounts[state.treasury].balance;
+  const leader=quorumReady()&&requireState().validators.find(v=>v.leader&&v.online&&v.height===requireState().height);
+  const total = requireState().issued,
+    treasury = requireState().accounts[requireState().treasury].balance;
   const pairs = [
     [
       'What is Orethium?',
@@ -2137,8 +2130,8 @@ function learnPage() {
       'Follow a payment from the first signature to a finalized block.',
       `<div class="actions">${a('/wallet', 'Start with a wallet', 'wallet', 'btn primary')}${a('/lab/progress', 'Project status', 'activity')}</div>`,
     ) +
-    `<div class="split learnpanel">${panel('coins', 'OTH distribution', kv('Maximum supply','1,000,000,000 OTH') + kv('Premine · 20%', '200,000,000 OTH') + kv('Mineable · 80%', '800,000,000 OTH') + kv('Issued so far', money(total) + ' OTH') + kv('Local treasury', money(treasury) + ' OTH') + kv('Outside treasury', money(total - treasury) + ' OTH') + kv('Decimals', '6') + kv('Standard transfer fee', '0 OTH') + kv('Sponsored relay fee', money(state.economy.fee) + ' OTH') + factNote('coins','Faucet payments come from the treasury.','Each block accounts for wallet balances, validator bonds and pool reserves.'))}
- ${panel('activity', 'Devnet facts', kv('Validators', validators() + ' / 4') + kv('Required votes', '3 of 4') + kv('Current block', a('/explorer/block/' + state.height, '#' + state.height, 'arrow-up-right', 'textlink')) + kv('Latest transactions',num(state.blocks.at(-1).txs.length)) + kv('Epoch',num(state.economy.epoch)) + kv('Next proposer',leader?'V0'+leader.id:'Paused') + kv('Issued tokens',num(Object.keys(state.tokens).length)) + kv('Block votes', committeeLabel()) + kv('Commitments', 'SHA3-256') + factNote('network','Four local peers verify every block.','Active stake determines who proposes next. A public launch requires independent operators.'))}</div>` +
+    `<div class="split learnpanel">${panel('coins', 'OTH distribution', kv('Maximum supply','1,000,000,000 OTH') + kv('Premine · 20%', '200,000,000 OTH') + kv('Mineable · 80%', '800,000,000 OTH') + kv('Issued so far', money(total) + ' OTH') + kv('Local treasury', money(treasury) + ' OTH') + kv('Outside treasury', money(total - treasury) + ' OTH') + kv('Decimals', '6') + kv('Standard transfer fee', '0 OTH') + kv('Sponsored relay fee', money(requireState().economy.fee) + ' OTH') + factNote('coins','Faucet payments come from the treasury.','Each block accounts for wallet balances, validator bonds and pool reserves.'))}
+ ${panel('activity', 'Devnet facts', kv('Validators', validators() + ' / 4') + kv('Required votes', '3 of 4') + kv('Current block', a('/explorer/block/' + requireState().height, '#' + requireState().height, 'arrow-up-right', 'textlink')) + kv('Latest transactions',num(requireState().blocks.at(-1).txs.length)) + kv('Epoch',num(requireState().economy.epoch)) + kv('Next proposer',leader?'V0'+leader.id:'Paused') + kv('Issued tokens',num(Object.keys(requireState().tokens).length)) + kv('Block votes', committeeLabel()) + kv('Commitments', 'SHA3-256') + factNote('network','Four local peers verify every block.','Active stake determines who proposes next. A public launch requires independent operators.'))}</div>` +
     landingNetwork() + explainer() +
     `<div class="sectionline"><h2>${heading('Common questions')}</h2>${a('/developers', 'Developer guides', 'book-open', 'textlink')}</div><div class="faq question-list">${pairs.map(([q, answer], i) => `<details ${!i ? 'open' : ''}><summary><span class="q-number">${String(i+1).padStart(2,'0')}</span><span>${esc(q)}</span><span class="q-switch" aria-hidden="true"></span></summary><p>${guideCopy(answer)}</p></details>`).join('')}</div>`
   );
@@ -2319,13 +2312,13 @@ function consoleView() {
    ['testnet/providers', '/api/testnet/providers'],
    ['network','/api/network'],
    ['assets','/api/assets'],
-   ['portfolio/'+state.treasury,'/api/portfolio/… (Treasury)'],
+   ['portfolio/'+requireState().treasury,'/api/portfolio/… (Treasury)'],
    ['tokens?sort=new','/api/tokens?sort=new'],
    ['tokens?sort=popular','/api/tokens?sort=popular'],
    ['publications','/api/publications'],
    ['openapi.json','/api/openapi.json'],
-   ['block/' + state.height, '/api/block/' + state.height],
-   ['account/' + state.treasury, '/api/account/… (Treasury)'],
+   ['block/' + requireState().height, '/api/block/' + requireState().height],
+   ['account/' + requireState().treasury, '/api/account/… (Treasury)'],
  ])}${submit('Run query', 'play')}</form><div class="response" aria-live="polite"></div></section>`;
 }
 function devPage() {
@@ -2359,7 +2352,7 @@ function devPage() {
 function faucetPage() {
   return (
     head('Test funds', 'Faucet', 'Transfer 1,000 local OTH from the development treasury.') +
-    `<div class="split">${panel('droplet', 'Request test coins', form('faucet', to().replace('<input', `<input value="${esc(me())}"`), 'Request 1,000 OTH', 'Test coins have no market value.'))}${panel('coins', 'Treasury', kv('Balance', money(state.accounts[state.treasury].balance) + ' OTH') + kv('Address', linkAcct(state.treasury)) + kv('Total issued', money(state.issued)+' OTH') + a('/wallet', 'Open wallet', 'arrow-right', 'textlink'))}</div>`
+    `<div class="split">${panel('droplet', 'Request test coins', form('faucet', to().replace('<input', `<input value="${esc(me())}"`), 'Request 1,000 OTH', 'Test coins have no market value.'))}${panel('coins', 'Treasury', kv('Balance', money(requireState().accounts[requireState().treasury].balance) + ' OTH') + kv('Address', linkAcct(requireState().treasury)) + kv('Total issued', money(requireState().issued)+' OTH') + a('/wallet', 'Open wallet', 'arrow-right', 'textlink'))}</div>`
   );
 }
 function proofWorker(mode,input,file){
@@ -2377,14 +2370,18 @@ function proofWorker(mode,input,file){
     worker.onerror=()=>finish('Proof worker failed.');
     worker.onmessage=({data})=>finish(mode!=='verify'&&signer!==wallet?'Wallet changed.':data.error,data.value);
     if(mode!=='verify')activeProofs.add(stop);
-    try{worker.postMessage({mode,input,file,wallet:mode==='verify'?null:signer,context:{origin:location.origin,network:state.network}})}
+    try{worker.postMessage({mode,input,file,wallet:mode==='verify'?null:signer,context:{origin:location.origin,network:requireState().network}})}
     catch{finish('Could not start the proof worker.')}
   });
 }
+function requireState(){
+  if(!state)throw Error('Network state unavailable. Reload to reconnect.');
+  return state;
+}
 function studioContext(){
-  return {state,wallet,invoice,me:me(),icon,a,btn,head,panel,kv,mini,tabs,empty,esc,cut,copied,when,notify,fail,
+  return {state:requireState(),wallet,invoice,me:me(),icon,a,btn,head,panel,kv,mini,tabs,empty,esc,cut,copied,when,notify,fail,
     review,ensureWallet,downloadJson,rpc,nav,linkAcct,validAddress,unit:1000000,units,money,
-    signProof:input=>proofWorker('sign',input),verifyProof:(packet,file)=>proofWorker('verify',packet,file)};
+    signProof:(input)=>proofWorker('sign',input),verifyProof:(packet,file)=>proofWorker('verify',packet,file)};
 }
 let updateDesk,updateCommerce,updateMining,updateAssets;
 let landingPending=false;
@@ -2457,10 +2454,10 @@ function render() {
     keys: rotatePage,
     sponsors: sponsorPage,
     roadmap: roadmapPage,
-    operations: () => operationsView({ head, state, panel, icon, tabs, a, kv, num, evidence, btn, esc }),
+    operations: () => operationsView({ head, state:requireState(), panel, icon, tabs, a, kv, num, evidence, btn, esc }),
     community: () => communityPage({ head, icon }),
     mining: () =>
-      miningView({ head, state, from: me(), wallet: !!wallet, panel, a, kv, money, copied, icon }),
+      miningView({ head, state:requireState(), from: me(), wallet: !!wallet, panel, a, kv, money, copied, icon }),
     tokens: ()=>location.pathname==='/tokens/controls'?assetControls(studioContext()):tokenPage(),
     media: ()=>mediaPage(studioContext()),
     swap: exchangePage,
@@ -2508,13 +2505,13 @@ function render() {
   mountStudio();
   if(location.pathname==='/security/sign-in'){
     const signer=wallet;
-    mountIdentity({...studioContext(),login:challenge=>proofWorker('login',challenge),live:()=>wallet===signer});
+    mountIdentity({...studioContext(),login:(challenge)=>proofWorker('login',challenge),live:()=>wallet===signer});
   }
   updateDesk=main.querySelector('.trade11')?mountDesk(studioContext(),name):null;
   if(name==='downloads')mountDownloads(studioContext());
   updateCommerce=name==='commerce'?mountCommerce(studioContext()):null;
   if(location.pathname==='/security/shield')mountShield({...studioContext(),refreshView:()=>render()});
-  if(main.querySelector('.suite10'))mountSuite({...studioContext(),currentState:()=>state});
+  if(main.querySelector('.suite10'))mountSuite({...studioContext(),currentState:requireState});
   if(name==='media')mountMedia(studioContext());
   updateAssets=location.pathname==='/tokens/controls'?mountAssetControls(studioContext()):null;
   if(name==='explorer'){
@@ -2525,7 +2522,7 @@ function render() {
   }
   if(!name)mountBuilder(esc);
   if(location.pathname==='/payments/batch')mountPayouts({units,from:me(),money});
-  if(location.pathname==='/security/safe')mountSafe({state,from:me(),signer:wallet?.address,live:()=>({state,from:me(),signer:wallet?.address}),rpc,units,validAddress,downloadJson,popup,modal,review,money,copied,kv,icon,notify});
+  if(location.pathname==='/security/safe')mountSafe({state,from:me(),signer:wallet?.address,live:()=>({state:requireState(),from:me(),signer:wallet?.address}),rpc,units,validAddress,downloadJson,popup,modal,review,money,copied,kv,icon,notify});
   if(location.pathname==='/security/agility')mountAgility({state,downloadJson,rpc});
   if (name === 'operations')
     mountOperations({ rpc, notify, fail, downloadJson, popup, btn, modal, esc, evidence });
@@ -2548,17 +2545,18 @@ function units(value, zero = false) {
 function ensureWallet() {
   if (!wallet) throw Error('Open and unlock your wallet first.');
 }
-function review(action) {
+function review(draft) {
+  const action=draft;
   ensureWallet();
   if (action.to !== undefined && !validAddress(action.to))
     throw Error('Check the recipient address and its capitalization.');
   if (action.guardians?.some((x) => !validAddress(x)))
     throw Error('Check guardian addresses and capitalization.');
   if(action.guardians){
-    const signers=[me(),...action.guardians].map(addr=>state.accounts[addr]?.controller??addr);
+    const signers=[me(),...action.guardians].map(addr=>requireState().accounts[addr]?.controller??addr);
     if(new Set(signers).size!==signers.length)throw Error('Choose independent guardian keys, separate from one another and your own signing key.');
   }
-  pending = { action:structuredClone(action), from: me(), nonce: account().nonce + 1, tip:state.blocks.at(-1).hash };
+  pending = { action:structuredClone(action), from: me(), nonce: account().nonce + 1, tip:requireState().blocks.at(-1).hash };
   const recipient=action.to;
   const direct=['fundService','fundProposal','transfer','requestPay','sendName','shieldSend','fundStream','fundMilestone','createEscrow'].includes(action.type)&&(!action.symbol||action.symbol==='OTH');
   const previous=recipient&&myTx().some(t=>t.from===me()&&t.action.to===recipient&&['transfer','sendToken','sendName','requestPay'].includes(t.action.type));
@@ -2574,12 +2572,12 @@ function review(action) {
       actionDetails(action) + shieldDetails(action,studioContext()) + impact +
       (notice?'<p class="hint instruction">'+icon('triangle-alert',18)+'<span>'+notice+'</span></p>':'') +
       (action.type==='burnToken'?'<p class="hint">Burning destroys these units permanently. No OTH is burned.</p>':'') +
-      (['claimEscrow','refundEscrow'].includes(action.type)?kv('Settlement',money(state.escrows[action.id].amount)+' OTH')+kv('Credit to',copied(me(),0)):'')+
-      (action.type === 'mine' ? kv('Estimated reward', money(state.emission.reward)+' OTH')+'<p class="hint">The final reward depends on block time and earlier claims.</p>' : '') +
-      (action.type === 'swap' ? kv('Pool fee', '0.30% of pool input')+feeLine(state.pools[action.symbol],swapEstimate(state.pools[action.symbol],action.side,action.amount,0))+policyView(state.tokens[action.symbol],true)+(action.side==='sell'?'<p class="hint">The creator fee is estimated from the current pool. Your minimum applies after fees.</p>':'') : '') +
+      (['claimEscrow','refundEscrow'].includes(action.type)?kv('Settlement',money(requireState().escrows[action.id].amount)+' OTH')+kv('Credit to',copied(me(),0)):'')+
+      (action.type === 'mine' ? kv('Estimated reward', money(requireState().emission.reward)+' OTH')+'<p class="hint">The final reward depends on block time and earlier claims.</p>' : '') +
+      (action.type === 'swap' ? kv('Pool fee', '0.30% of pool input')+feeLine(requireState().pools[action.symbol],swapEstimate(requireState().pools[action.symbol],action.side,action.amount,0))+policyView(requireState().tokens[action.symbol],true)+(action.side==='sell'?'<p class="hint">The creator fee is estimated from the current pool. Your minimum applies after fees.</p>':'') : '') +
       kv(
         'Network fee',
-        action.type === 'relay' ? money(state.economy.fee) + ' OTH · Sponsor pays' : '0 OTH',
+        action.type === 'relay' ? money(requireState().economy.fee) + ' OTH · Sponsor pays' : '0 OTH',
       ) +
       `<div class="actions">${btn('confirm', 'Sign and submit', 'fingerprint', 'btn primary')}${btn('close', 'Cancel')}</div>`,
   );
@@ -2590,9 +2588,9 @@ function beginMining(from){
   ensureWallet();
   if(miningSession || from!==me() || document.hidden || route()!=='mining' || modal.open || !online)
     throw Error('Check the selected account and network before starting.');
-  if(hybridNetwork() && ![3,4].includes(wallet.algorithm))
+  if(hybridNetwork() && ![3,4].includes(wallet.algorithm??0))
     throw Error('Unlock a hybrid wallet for this network.');
-  const signer=wallet.address, network=state.network, genesis=state.blocks[0].hash;
+  const signer=wallet.address, network=requireState().network, genesis=requireState().blocks[0].hash;
   const worker=new Worker('/sign-worker.js',{type:'module'});
   const controller=new AbortController();
   const session={from,claim,close,signal:controller.signal};
@@ -2632,9 +2630,9 @@ function beginMining(from){
     for(let attempt=0;attempt<3;attempt++){
       await reload(signal);
       alive();
-      if(state.height>=through)break;
+      if(requireState().height>=through)break;
     }
-    if(state.height<through)throw Error('Waiting for the certified mining block.');
+    if(requireState().height<through)throw Error('Waiting for the certified mining block.');
     refreshPanels();
     shell();
   }
@@ -2647,7 +2645,7 @@ function beginMining(from){
       state.economy.epoch===job.epoch && (state.difficulty?.bits??18)===(job.networkBits??18);
     const status=await rpc('status',null,signal);
     if(status.network!==network)throw Error('The mining network changed.');
-    if(status.tip!==state.blocks.at(-1).hash || !matches() || !status.emission?.canMine){
+    if(status.tip!==requireState().blocks.at(-1).hash || !matches() || !status.emission?.canMine){
       await refreshState(signal);
       return null;
     }
@@ -2667,17 +2665,17 @@ function beginMining(from){
     const txs=[tx];
     try{await rpc('simulate',{txs},signal)}
     catch(e){
-      if(e.status===400){
+      if(e instanceof Error && "status" in e && e.status===400){
         await refreshState(signal);
-        if(!matches()||!state.emission.canMine)return null;
+        if(!matches()||!requireState().emission.canMine)return null;
       }
       throw e;
     }
     alive();
     signal.throwIfAborted();
-    if(!matches()||!verifyContinuity(state))return null;
-    const anchor={network,genesis,tip:state.blocks.at(-1).hash,height:state.height,hybrid:hybridNetwork()};
-    const before=state.accounts[from]?.mined??0;
+    if(!matches()||!verifyContinuity(requireState()))return null;
+    const anchor={network,genesis,tip:requireState().blocks.at(-1).hash,height:requireState().height,hybrid:hybridNetwork()};
+    const before=requireState().accounts[from]?.mined??0;
     // Stop aborts any work before dispatch. Never repeat an uncertain write.
     // Once sent, finish checking the specific receipt even if Stop is pressed.
     onSubmit(tx.id);
@@ -2687,16 +2685,16 @@ function beginMining(from){
       const block=await certifiedResult(ack,{txs},anchor,timeout);
       if(controller.signal.aborted)return null;
       await refreshState(timeout,block.height);
-      if(state.blocks[block.height]?.hash!==block.hash)throw Error('Missing certified history.');
-      const after=state.accounts[from];
-      if(!after||after.nonce!==tx.nonce||!Number.isSafeInteger(after.mined)||after.mined<=before)
+      if(requireState().blocks[block.height]?.hash!==block.hash)throw Error('Missing certified history.');
+      const after=requireState().accounts[from];
+      if(!after||after.nonce!==tx.nonce||!Number.isSafeInteger(after.mined)||after.mined===undefined||after.mined<=before)
         throw Error('Check the updated mining balance.');
       return {id:tx.id,amount:after.mined-before};
     }catch(error){
       if(controller.signal.aborted)return null;
-      if(error.status===400 && /budget exhausted|nonce|epoch expired|invalid mining proof/i.test(error.message)){
+      if(error instanceof Error && "status" in error && error.status===400 && /budget exhausted|nonce|epoch expired|invalid mining proof/i.test(error.message)){
         await refreshState(timeout);
-        if(!matches()||!state.emission.canMine)return null;
+        if(!matches()||!requireState().emission.canMine)return null;
       }
       throw Object.assign(Error('Check the claim in Explorer before starting again.'),{claimId:tx.id});
     }
@@ -2739,8 +2737,8 @@ async function certifiedResult(ack,expected,anchor,signal){
 // Once dispatch starts, cancellation cannot guarantee that no debit occurred.
 // Preserve the original signed IDs, including after a failed certificate read.
 async function submitReviewed(txs,operation='submit',to){
-  const anchor={network:state.network,genesis:state.blocks[0].hash,tip:state.blocks.at(-1).hash,
-    height:state.height,hybrid:hybridNetwork()};
+  const anchor={network:requireState().network,genesis:requireState().blocks[0].hash,tip:requireState().blocks.at(-1).hash,
+    height:requireState().height,hybrid:hybridNetwork()};
   const expected=operation==='submit'?{txs}:operation==='faucet'?{to}:{};
   const signal=AbortSignal.timeout(90000);
   if(modal.open)popup('Checking settlement','<p role="status">Request sent. Waiting for a signed block. Do not submit again.</p>');
@@ -2754,7 +2752,7 @@ async function submitReviewed(txs,operation='submit',to){
     if(!state)return;
     popup('Check submission status',
       '<p role="alert">No verified receipt was received. Check the explorer before trying again.</p>'+
-      '<p class="hint">'+esc(error.message)+'</p>'+
+      '<p class="hint">'+esc((error instanceof Error ? error.message : String(error)))+'</p>'+
       (txs.length?'':a('/explorer','Check the explorer','arrow-up-right','textlink'))+
       txs.map((tx,i)=>kv('Transaction '+(i+1),copied(tx.id,10))+
         a('/explorer/tx/'+tx.id,'Check transaction '+(i+1),'arrow-up-right','textlink')).join('')+
@@ -2789,17 +2787,18 @@ async function receipt(b) {
 }
 async function action(b) {
   const { do: k, id, mode } = b.dataset;
+  if(!k)return;
   if(k==='verifyTip'){
     const report=await checkCurrentCertificate();
     return popup('Certificate checked',
       '<div class="done">'+icon('shield-check',32)+'<b>'+(report.votes?report.signatures+' valid signatures':'Genesis verified')+'</b></div>'+
-      kv('Block','#'+state.height)+kv('Validator votes',report.votes+' / 4')+kv('Per vote',committeeLabel())+
-      kv('Block hash',copied(state.blocks.at(-1).hash,12))+
+      kv('Block','#'+requireState().height)+kv('Validator votes',report.votes+' / 4')+kv('Per vote',committeeLabel())+
+      kv('Block hash',copied(requireState().blocks.at(-1).hash,12))+
       '<p class="hint">Your browser checked the committee against the saved genesis and verified this block. Genesis has no votes. Complete state replay is available in the offline tools.</p>'+
       '<div class="actions">'+btn('close','Done','check','btn primary')+'</div>');
   }
   if (k === 'epoch') {
-    const n = state.economy.epochLength - (state.height % state.economy.epochLength);
+    const n = requireState().economy.epochLength - (requireState().height % requireState().economy.epochLength);
     return popup(
       'Advance epoch',
       `<p>Request ${n} empty blocks on the local mesh. This advances stake activation and reward accounting for all accounts. A partial sequence can finalize if a validator stops.</p><div class="actions">${btn('mineEpoch', 'Propose ' + n + ' blocks', 'box', 'btn primary', `data-count="${n}"`)}${btn('close', 'Cancel')}</div>`,
@@ -2807,18 +2806,18 @@ async function action(b) {
   }
   if (k === 'mineEpoch') {
     const n = Number(b.dataset.count);
-    if (n !== state.economy.epochLength - (state.height % state.economy.epochLength))
+    if (n !== requireState().economy.epochLength - (requireState().height % requireState().economy.epochLength))
       throw Error('Epoch changed. Try again.');
     for (let i = 0; i < n; i++) {
       b.textContent = 'Block ' + (i + 1) + ' / ' + n;
       const current = await rpc('status');
-      if (current.epoch !== state.economy.epoch) break;
+      if (current.epoch !== requireState().economy.epoch) break;
       await rpc('checkpoint', {});
     }
     await reload();
     modal.close();
     render();
-    notify('Epoch ' + state.economy.epoch + ' finalized.');
+    notify('Epoch ' + requireState().economy.epoch + ' finalized.');
     return;
   }
   if (k === 'submitPacket') {
@@ -2842,7 +2841,7 @@ async function action(b) {
   if (['approvePayment', 'cancelPayment', 'revokeSponsor'].includes(k)) return review({ type: k, id });
   if(k==='escrowRefresh'){await reload();render();return}
   if(k==='claimEscrow'||k==='refundEscrow'){
-    const e=state.escrows?.[id];if(!e)throw Error('Unknown lock');
+    const e=requireState().escrows?.[id];if(!e)throw Error('Unknown lock');
     return review({type:k,id})
   }
   if (k === 'close') return modal.close();
@@ -2905,7 +2904,8 @@ async function action(b) {
   if(k==='walletSendToken'){
     ensureWallet();
     const sym=b.dataset.symbol;
-    const token=Object.hasOwn(state.tokens,sym)&&state.tokens[sym];
+    if(!sym)throw Error('Choose a token.');
+    const token=Object.hasOwn(requireState().tokens,sym)?requireState().tokens[sym]:undefined;
     if(!token?.balances?.[me()])throw Error('Token balance unavailable.');
     return popup('Send token',form('sendToken',select('symbol','Asset',[[sym,sym]])+to()+amt('Token amount'),
       'Review transfer','Available balance · '+money(token.balances[me()])+' '+esc(sym)));
@@ -2962,7 +2962,7 @@ async function action(b) {
   }
   if (k === 'validator') {
     const v = await rpc('validator', { mode, id: Number(id) });
-    state.validators = v;
+    requireState().validators = v;
     render();
     notify('Validator ' + id + ' ' + (mode === 'start' ? 'online' : 'stopped'));
     return;
@@ -2975,10 +2975,11 @@ async function action(b) {
     const q = new URLSearchParams(location.search);
     if(['network','to','amount','memo'].some(name=>q.getAll(name).length>1))
       throw Error('The payment link contains duplicate fields. Ask for a new link.');
-    if (q.get('network') !== state.network)
+    if (q.get('network') !== requireState().network)
       throw Error('Request is missing the current network ID. Ask for a new invoice.');
     const memo=q.get('memo')||'',amount=units(q.get('amount')),to=q.get('to');
-    if(amount>state.supply)throw Error('Amount exceeds the OTH supply cap.');
+    if(!to||!validAddress(to))throw Error('Invalid recipient.');
+    if(amount>requireState().supply)throw Error('Amount exceeds the OTH supply cap.');
     if(memo&&paymentIndex(to)(amount,memo))throw Error('This request was already paid.');
     if(/^OTH-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(memo)){
       const [inv]=await rpc('gateway?id='+memo.slice(4));
@@ -2992,17 +2993,17 @@ async function action(b) {
   }
   ensureWallet();
   if (k === 'confirm') {
-    if (!pending || pending.from !== me() || (pending.tip&&pending.tip!==state.blocks.at(-1).hash)) throw Error('Review this action again.');
+    if (!pending || pending.from !== me() || (pending.tip&&pending.tip!==requireState().blocks.at(-1).hash)) throw Error('Review this action again.');
     const request=pending,key=wallet,controller=new AbortController();
     const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(150000)]);
     const current=()=>key===wallet&&request===pending&&modal.open&&me()===request.from&&state?.blocks.at(-1).hash===request.tip;
     approval=controller;
     try{
       const headCheck=await rpc('status',null,signal);
-      if(!current()||headCheck.network!==state.network||headCheck.tip!==request.tip||!verifyContinuity(state))throw Error('Network or account changed. Refresh, then review again.');
+      if(!current()||headCheck.network!==requireState().network||headCheck.tip!==request.tip||!verifyContinuity(requireState()))throw Error('Network or account changed. Refresh, then review again.');
       await checkCurrentCertificate(signal);
       if(!current())throw Error('Transaction canceled.');
-      const txs=await signedActions(key,request,state.network);
+      const txs=await signedActions(key,request,requireState().network);
       if(!current())throw Error('Transaction canceled.');
       await rpc('simulate',{txs},signal);
       signal.throwIfAborted();
@@ -3054,10 +3055,10 @@ async function action(b) {
 async function submitForm(f) {
   const op = f.dataset.op,
     d = textFields(f);
-  if (['offline', 'prepare', 'merchant', 'checkout', 'verifyWasm', 'launch'].includes(op))
+  if (['offline', 'prepare', 'prepareBatch', 'merchant', 'checkout', 'verifyWasm', 'launch'].includes(op))
     return extraForm(op, d, f);
   if (op === 'read') {
-    if (!['status','testnet/status','testnet/providers','network','assets','portfolio/'+state.treasury,'tokens?sort=new','tokens?sort=popular','publications','openapi.json', 'block/' + state.height, 'account/' + state.treasury].includes(d.endpoint))
+    if (!['status','testnet/status','testnet/providers','network','assets','portfolio/'+requireState().treasury,'tokens?sort=new','tokens?sort=popular','publications','openapi.json', 'block/' + requireState().height, 'account/' + requireState().treasury].includes(d.endpoint))
       throw Error('Refresh to use the latest block.');
     const value = await rpc(d.endpoint);
     $('.response').innerHTML =
@@ -3069,20 +3070,20 @@ async function submitForm(f) {
     return;
   }
   if (op === 'search') {
-    if(isPilot()&&!state.readOnly)return nav(pilotSearch(d.value));
+    if(isPilot()&&!requireState().readOnly)return nav(pilotSearch(d.value));
     const v = d.value.trim().replace(/^#/, '');
-    const block = state.blocks.find(
+    const block = requireState().blocks.find(
       (b) => b.hash.toUpperCase() === v.toUpperCase() || String(b.height) === v,
     );
     if (block) return nav('/explorer/block/' + block.height);
     if (validAddress(v)) return nav('/explorer/account/' + v);
-    if (Object.hasOwn(state.tokens,v.toUpperCase())) return nav('/explorer/token/'+v.toUpperCase());
+    if (Object.hasOwn(requireState().tokens,v.toUpperCase())) return nav('/explorer/token/'+v.toUpperCase());
     if (/^oth/i.test(v)) throw Error('Check the OTH prefix, capitalization and address checksum.');
     if (/^[A-F0-9]{64}$/i.test(v)) return nav('/explorer/tx/' + v.toUpperCase());
     throw Error('Enter an OTH address, token symbol, block number, block hash or transaction ID.');
   }
   const recovery=['wordCheck','recoverWords','importSecret','revealSecret','walletSnapshot'].includes(op) &&
-    await walletPanel.submit(f,d,{state,active,vault:vaults.find(v=>v.address===active),current:()=>active});
+    await walletPanel.submit(f,d,{state:requireState(),active,vault:vaults.find(v=>v.address===active),current:()=>active});
   if(recovery===true)return;
   if (recovery||['create', 'unlock', 'restore'].includes(op)) {
     let v, w;
@@ -3101,10 +3102,11 @@ async function submitForm(f) {
         const raw = JSON.parse(await file.text());
         v = { format: raw.format, address: raw.address, salt: raw.salt, iv: raw.iv, data: raw.data };
       } else v = vaults.find((v) => v.address === d.wallet);
+      if(!v)throw Error('Wallet no longer available.');
       w = await unlock(v, d.password);
     }
     if(typeof w === 'string') throw Error('Unlock did not return a signing key.');
-    if(fastNetwork()&&![3,4].includes(w.algorithm)){
+    if(fastNetwork()&&![3,4].includes(w.algorithm??0)){
       w.secretKey.fill(0);
       throw Error('This network accepts only hybrid wallets. Use a 03 or 04 backup.');
     }
@@ -3145,9 +3147,9 @@ async function submitForm(f) {
   ensureWallet();
   if (op==='batchPay'){
     const {batch,payments,multi,total,memo}=parsePayouts(d,units,me());
-    if((multi||fastNetwork())&&![3,4].includes(wallet.algorithm))throw Error('Unlock a hybrid wallet to sign this payment.');
+    if((multi||fastNetwork())&&![3,4].includes(wallet.algorithm??0))throw Error('Unlock a hybrid wallet to sign this payment.');
     if(total>account().balance)throw Error('The combined total exceeds your available balance.');
-    pending={...(multi?{action:batch[0]}:{batch}),from:me(),nonce:account().nonce+1,tip:state.blocks.at(-1).hash};
+    pending={...(multi?{action:batch[0]}:{batch}),from:me(),nonce:account().nonce+1,tip:requireState().blocks.at(-1).hash};
     return popup('Review batch',kv('From',copied(me(),0))+kv('Protection',signatureLabel(wallet))+
       kv('Delivery',multi?'One hybrid transaction':'Separate transactions')+
       kv('Transactions',batch.length)+kv('Network fee','0 OTH')+
@@ -3164,16 +3166,16 @@ async function submitForm(f) {
     const label=d.memo.trim();
     if(label.length>79||!label.isWellFormed()||/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(label))throw Error('Use up to 79 printable characters.');
     const amount=units(d.amount);
-    if(amount>state.supply)throw Error('Amount exceeds the OTH supply cap.');
+    if(amount>requireState().supply)throw Error('Amount exceeds the OTH supply cap.');
     const inv = { units: amount, memo: (label?label+'-':'') + 'INV-' + crypto.randomUUID() };
-    const k = 'oth.invoices.' + state.network + '.' + me();
+    const k = 'oth.invoices.' + requireState().network + '.' + me();
     const rows=savedInvoices();
     if(!rows)throw Error(invoiceWarning);
     localStorage.setItem(k, JSON.stringify([inv,...rows]));
     render();
     return invoice(inv);
   }
-  if(op==='createToken')return review(studioAction(f,units,state,me()));
+  if(op==='createToken')return review(studioAction(f,units,requireState(),me()));
   // The form cannot override the action selected by the wallet.
   /** @type {Record<string, string | number | string[]>} */
   const value = { ...d, type: op };
@@ -3205,30 +3207,30 @@ async function submitForm(f) {
     value.threshold = Number(d.threshold);
   }
   if (op === 'deploy') {
-    value.code = d.sample === 'custom' ? d.wasm.trim() : state.examples[Number(d.sample)].code;
+    value.code = d.sample === 'custom' ? d.wasm.trim() : requireState().examples[Number(d.sample)].code;
     delete value.sample;
     delete value.wasm;
   }
   if (op === 'call') value.input = Number(d.input);
   if (op === 'swap') {
     value.minOut = quote(d).min;
-    if(state.pools[d.symbol].tiered)value.maxCreatorFeeMilliPct=creatorFeeMilliPct(state.pools[d.symbol]);
+    if(requireState().pools[d.symbol].tiered)value.maxCreatorFeeMilliPct=creatorFeeMilliPct(requireState().pools[d.symbol]);
     value.expiresAt = Date.now() + 120000;
     delete value.slip;
   }
-  review(value);
+  review({...value,type:op});
 }
 async function guard(el, fn) {
   if (busy) return;
   busy = true;
-  if (el) el.disabled = true;
+  if (el instanceof HTMLButtonElement || el instanceof HTMLInputElement) el.disabled = true;
   try {
     await fn();
   } catch (e) {
     fail(e);
   } finally {
     busy = false;
-    if (el) el.disabled = false;
+    if (el instanceof HTMLButtonElement || el instanceof HTMLInputElement) el.disabled = false;
     if(waitingForUpdate)refresh();
   }
 }
@@ -3270,7 +3272,8 @@ document.addEventListener('submit', (e) => {
   if(!(e.target instanceof HTMLFormElement)) return;
   if(e.target.matches('[data-asset-form],[data-shield-form],[data-suite],[data-pilot]'))return;
   e.preventDefault();
-  guard(e.submitter, () => submitForm(e.target));
+  const form=e.target;
+  guard(e.submitter, () => submitForm(form));
 });
 document.addEventListener('change', (e) => {
   if (!isField(e.target)) return;
@@ -3297,7 +3300,7 @@ document.addEventListener('change', (e) => {
     $('#moduleInfo').innerHTML =
       value === 'custom'
         ? field('wasm', 'Module · Base64', 'AGFzbQ…')
-        : `<p class="hint">${esc(state.examples[Number(value)].description)}</p>`;
+        : `<p class="hint">${esc(requireState().examples[Number(value)].description)}</p>`;
 });
 document.addEventListener('input', (e) => {
   if (!isField(e.target)) return;
@@ -3325,7 +3328,7 @@ document.addEventListener('input', (e) => {
     try {
       const q = quote(textFields(f));
       $('#quote').innerHTML =
-        feeLine(state.pools[symbol.value],q)+kv('Expected', money(q.out) + ' ' + q.unit) + kv('Minimum', money(q.min) + ' ' + q.unit);
+        feeLine(requireState().pools[symbol.value],q)+kv('Expected', money(q.out) + ' ' + q.unit) + kv('Minimum', money(q.min) + ' ' + q.unit);
     } catch {
       $('#quote').textContent = '';
     }
@@ -3341,11 +3344,11 @@ window.addEventListener('pageshow', (e) => {
 });
 let refreshing=false,waitingForUpdate=false,panelUpdateDue=false;
 function refreshPanels(){
-  if(!state.readOnly&&isPilot())return true;
+  if(!requireState().readOnly&&isPilot())return true;
   if(updateAssets)return updateAssets(studioContext());
   if(updateDesk)return updateDesk(studioContext());
   if(updateCommerce)return updateCommerce(studioContext());
-  if(updateMining)return updateMining(state,miningSession?.from??me(),!!wallet||!!miningSession);
+  if(updateMining)return updateMining(requireState(),miningSession?.from??me(),!!wallet||!!miningSession);
   if(route()==='merchant'){
     const recipient=$('#orders')?.dataset.recipient;
     if(recipient)merchantList(recipient).catch(fail);
@@ -3580,3 +3583,4 @@ function labPage() {
  ${panel('shield-check', 'Peer transport test', kv('TLS 1.3', r.hybrid) + kv('Peer proofs', 'ML-DSA-65') + '<p>Direct validator links use hybrid TLS with channel-bound peer signatures. The launcher manages process lifecycle over IPC.</p>')}</div></div>`
   );
 }
+

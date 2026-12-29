@@ -1,3 +1,5 @@
+type SafeJob = {password:Uint8Array<ArrayBuffer>;network:string;owner:string};
+import type * as M from './models.js';
 // One operation per worker. The page receives either an authenticated
 // encrypted backup or a public proof. No plaintext SLH key leaves this realm.
 import {makeSafeKey, safePublicKey, signSafe} from './safe-crypto.js';
@@ -8,20 +10,20 @@ const CIPHER = 'AES-256-GCM';
 const KDF = 'PBKDF2-HMAC-SHA256';
 const rounds = 600_000;
 const hex:(bytes:Uint8Array)=>string = bytes => Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('');
-const exactHex = (value, bytes) => typeof value === 'string' &&
+const exactHex = (value: unknown, bytes: number) => typeof value === 'string' &&
   value.length === bytes * 2 && /^[0-9a-f]+$/.test(value);
-const unpack:(value:string)=>Uint8Array<ArrayBuffer> = value => Uint8Array.from(value.match(/../g), x => parseInt(x, 16));
-const random = n => crypto.getRandomValues(new Uint8Array(n));
-const requireValue = valid => { if (!valid) throw Error('Invalid safe request'); };
+const unpack:(value:string)=>Uint8Array<ArrayBuffer> = value => Uint8Array.from(value.match(/../g)!, x => parseInt(x, 16));
+const random = (n: number) => crypto.getRandomValues(new Uint8Array(n));
+const requireValue = (valid: unknown) => { if (!valid) throw Error('Invalid safe request'); };
 
-function header(network, owner, key, salt, iv) {
+function header(network: string, owner: string, key: string, salt: string, iv: string) {
   requireValue(exactHex(network, 32) && /^OTH[A-Za-z2-7]{58}$/.test(owner) &&
     exactHex(key, 32) && exactHex(salt, 32) && exactHex(iv, 12));
   return {format: FORMAT, algorithm: ALGORITHM, cipher: CIPHER, kdf: KDF, rounds,
     network, owner, key, salt, iv};
 }
 
-async function encryption(password, meta) {
+async function encryption(password: Uint8Array<ArrayBuffer>, meta: ReturnType<typeof header>) {
   requireValue(password instanceof Uint8Array && password.length >= 16 && password.length <= 1024);
   const material = await crypto.subtle.importKey('raw', password, 'PBKDF2', false, ['deriveKey']);
   password.fill(0);
@@ -33,7 +35,7 @@ async function encryption(password, meta) {
   return {params,key};
 }
 
-async function generate({password, network, owner}) {
+async function generate({password, network, owner}: SafeJob) {
   const pair = makeSafeKey();
   requireValue(exactHex(pair.secret,64));
   const meta = header(network,owner,pair.key,hex(random(32)),hex(random(12)));
@@ -47,7 +49,7 @@ async function generate({password, network, owner}) {
   }
 }
 
-async function authorize({password, network, owner, signer, nonce, action, backup, expectedKey}) {
+async function authorize({password, network, owner, signer, nonce, action, backup, expectedKey}: SafeJob&{nonce:number;action:M.Draft;backup:Record<string,string>;signer:string;expectedKey:string}) {
   const meta = header(network,owner,expectedKey,backup.salt,backup.iv);
   requireValue(Object.entries(meta).every(([k,v]) => backup[k] === v) &&
     Object.keys(backup).length === Object.keys(meta).length + 1 && exactHex(backup.sealed,80));

@@ -48,7 +48,7 @@ function operationsView({ head, state, panel, icon, tabs, a, kv, num, evidence, 
           </g></svg>
           <div><b>${(x.matched.medianTPS/x.baselineTPS).toFixed(2)}×</b><small>32 payments</small></div>
         </div>
-        <div class="v-legend">${[['Atomic · 144',x.pipeline.medianTPS],['Matched · 32',x.matched.medianTPS],['V0.5 · 32',x.baselineTPS]].map(([k,v])=>`<div><i></i>${k}<b>${v.toFixed(2)} TPS</b></div>`).join('')}</div></div>
+        <div class="v-legend">${[['Atomic · 144',x.pipeline.medianTPS],['Matched · 32',x.matched.medianTPS],['V0.5 · 32',x.baselineTPS]].map(([k,v])=>`<div><i></i>${k}<b>${Number(v).toFixed(2)} TPS</b></div>`).join('')}</div></div>
       </section>
       <div class="v-live">${icon('activity',18)}<b>Live node · 60s</b><span id="recent-rate">${liveRate(state.recentPerformance)}</span></div>
       <div id="fast-result" aria-live="polite"></div>
@@ -137,7 +137,7 @@ function mountOperations({ rpc, notify, fail, downloadJson, popup, btn, modal, e
         try{
           const s=await rpc('status');
           if(!services.isConnected)return;
-          const peers=s.validators.filter(v=>v.online&&v.height===s.height).length;
+          const peers=s.validators.filter((v)=>v.online&&v.height===s.height).length;
           const {reader,pool}=s.companions||{};
           const sync=reader?.online&&reader.connected&&reader.tip===s.tip&&reader.height===s.height;
           update(0,peers===4,peers+' / 4 at tip','Block #'+s.height+' · '+s.quorum+' votes required','/network');
@@ -178,7 +178,7 @@ function mountOperations({ rpc, notify, fail, downloadJson, popup, btn, modal, e
           areaFast.innerHTML=`<div class="v-new" data-finished="true"><b>Latest test · replay verified</b><span>${r.pipeline.medianTPS.toFixed(2)} TPS · ${r.matched.medianTPS.toFixed(2)} matched TPS · ${Math.round(r.payout.medianCreditsPerSecond).toLocaleString('en-US')} credits/s</span><button class="textlink" id="latestfast">Save report ↗</button></div>`;
           $('#latestfast').onclick=()=>downloadJson('Orethium-local-performance.json',r);
         } else if(x.last) areaFast.textContent=x.last.message;
-      }catch(e){btnRun.disabled=false;areaFast.textContent=e.message}
+      }catch(e){btnRun.disabled=false;areaFast.textContent=(e instanceof Error ? e.message : String(e))}
       finally {querying=false}
     }
     btnRun.onclick=()=>{
@@ -192,7 +192,7 @@ function mountOperations({ rpc, notify, fail, downloadJson, popup, btn, modal, e
         : { ...q.baseline, size: 32, trials: [q.baseline.tps], count: 768 };
       findAll(document, '.runrow', HTMLButtonElement)
         .forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.measure === idx)));
-      measurements.innerHTML = `<strong>${x.tps.toLocaleString('en-US', { maximumFractionDigits: 1 })} <small>TPS</small></strong><p>${idx ? 'v0.5 · ' + x.size + ' per batch' : 'v0.3 historical run'} · ${x.count.toLocaleString('en-US')} transfers</p>${x.trials.map((v, i) => `<div class="opcheck"><span>Trial 0${i + 1}</span><b>${v.toFixed(2)} TPS</b></div>`).join('')}<div class="opcheck"><span>Batch P95</span><b>${(x.p95 || 114.878).toFixed(1)} ms</b></div><div class="opcheck"><span>Relative to v0.3</span><b>${(x.tps / q.baseline.tps).toFixed(2)}×</b></div>`;
+      measurements.innerHTML = `<strong>${x.tps.toLocaleString('en-US', { maximumFractionDigits: 1 })} <small>TPS</small></strong><p>${idx ? 'v0.5 · ' + x.size + ' per batch' : 'v0.3 historical run'} · ${x.count.toLocaleString('en-US')} transfers</p>${x.trials.map((v, i) => `<div class="opcheck"><span>Trial 0${i + 1}</span><b>${Number(v).toFixed(2)} TPS</b></div>`).join('')}<div class="opcheck"><span>Batch P95</span><b>${(('p95' in x && x.p95) || 114.878).toFixed(1)} ms</b></div><div class="opcheck"><span>Relative to v0.3</span><b>${(x.tps / q.baseline.tps).toFixed(2)}×</b></div>`;
     };
     findAll(document, '.runrow', HTMLButtonElement).forEach((b) => { b.onclick = () => select(+b.dataset.measure); });
     select(1 + q.results.findIndex((x) => x.capturedAt === q.featured.capturedAt));
@@ -232,7 +232,7 @@ function mountOperations({ rpc, notify, fail, downloadJson, popup, btn, modal, e
       }
     } catch (e) {
       go.disabled = false;
-      note.textContent = e.message;
+      note.textContent = (e instanceof Error ? e.message : String(e));
     }
   };
   paint(evidence.servers, false);

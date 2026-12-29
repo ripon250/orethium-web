@@ -136,7 +136,7 @@ function mountSchedule(m, downloadJson) {
     button('era-next').disabled = index === m.eras.length - 1;
   };
   slider.oninput = () => selectEra(slider.valueAsNumber);
-  const move = n => selectEra(Math.max(1,Math.min(m.eras.length,slider.valueAsNumber+n)));
+  const move = (n) => selectEra(Math.max(1,Math.min(m.eras.length,slider.valueAsNumber+n)));
   button('era-previous').onclick = () => move(-1);
   button('era-next').onclick = () => move(1);
   button('era-current').onclick = () => selectEra(m.era);
@@ -221,7 +221,7 @@ function miningView({ state, from, wallet, a, head, kv, copied, money, icon, pan
   const gate = eligible
     ? `<div class="jobaddress">${kv('Reward address', copied(from, 10))}${kv('Next nonce', '<span id="mine-nonce">'+job.nonce+'</span>')}</div>`
     : `<div class="notice">${icon('lock', 17)}<span>Receive rewards in a test wallet. You can start with zero OTH.</span>${a('/wallet', 'Open wallet', 'arrow-up-right', 'textlink')}</div>`;
-  const total = miningTotals(state, eligible && from, kv, money);
+  const total = miningTotals(state, eligible ? from : '', kv, money);
   return (
     head(
       'Proof of work · Local devnet',
@@ -254,14 +254,14 @@ function mountMining({state,from,wallet,beginMining,review,qr,rpc,downloadJson,f
   const box=find(document, '.minewrap', HTMLElement);
   if(!box)return;
   mountSchedule(state.emission,downloadJson);
-  const $=id=>find(box,'#'+id,HTMLElement);
-  const button=id=>find(box,'#'+id,HTMLButtonElement);
+  const $=(id)=>find(box,'#'+id,HTMLElement);
+  const button=(id)=>find(box,'#'+id,HTMLButtonElement);
   const solutionInput=find(box,'#solution',HTMLInputElement);
   const progressBar=find(box,'#rigbar',HTMLProgressElement);
   const choices=findAll(box,'[data-miner]',HTMLButtonElement);
-  const title=text=>{$('rig-label').textContent=text};
-  const info=text=>{$('minehint').textContent=text};
-  const speed=text=>{$('rig-speed').textContent=text};
+  const title=(text)=>{$('rig-label').textContent=text};
+  const info=(text)=>{$('minehint').textContent=text};
+  const speed=(text)=>{$('rig-speed').textContent=text};
   const same=(x,y)=>x&&y&&x.network===y.network&&x.from===y.from&&x.nonce===y.nonce&&
     x.epoch===y.epoch&&(x.networkBits??18)===(y.networkBits??18);
   let job=jobFor(state,from), mode='cpu', disposed=false, session=null, quoteTimer, interrupt, qrSeq=0;
@@ -280,7 +280,7 @@ function mountMining({state,from,wallet,beginMining,review,qr,rpc,downloadJson,f
     $('mine-open').textContent=availability(m);
     $('mine-era').textContent='Era '+m.era+' / '+m.eras.length;
     const totals=document.getElementById('mine-totals');
-    if(totals)totals.innerHTML=miningTotals(state,wallet&&from,kv,money);
+    if(totals)totals.innerHTML=miningTotals(state,wallet?from:'',kv,money);
     controls();
     clearTimeout(quoteTimer);
     if(!m.closed && m.remaining){
@@ -445,7 +445,7 @@ function mountMining({state,from,wallet,beginMining,review,qr,rpc,downloadJson,f
   }
   function waiting(m){
     title('Waiting');
-    const seconds=Math.max(0,Math.ceil((m.nextUnlockAt-Date.now())/1000));
+    const seconds=Math.max(0,Math.ceil(((m.nextUnlockAt??m.endsAt)-Date.now())/1000));
     const clockText=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
     speed('Next reward slot · '+clockText);
     progressBar.value=Math.max(0,100*(1-seconds/(m.slotMs/1000)));
@@ -523,7 +523,7 @@ function mountMining({state,from,wallet,beginMining,review,qr,rpc,downloadJson,f
       await runSession(run);
     }catch(e){
       if(!run)return fail(e);
-      if(session===run)stop(e.claimId?'Check claim':'Stopped',e.message);
+      if(session===run)stop(e instanceof Error && 'claimId' in e && e.claimId?'Check claim':'Stopped',(e instanceof Error ? e.message : String(e)));
     }
   };
   button('mineclaim').onclick = async () => {
@@ -559,7 +559,7 @@ function mountMining({state,from,wallet,beginMining,review,qr,rpc,downloadJson,f
       if(mode==='phone'&&!session)showPhone(job).catch(fail);
     }
     updateQuote(state.emission);
-    $('mine-nonce').textContent=job.nonce;
+    $('mine-nonce').textContent=String(job.nonce);
     $('mine-epoch').textContent='Epoch '+job.epoch;
     $('mine-bits').textContent=(job.networkBits??18)+' bits';
     const {epochLength}=state.economy;

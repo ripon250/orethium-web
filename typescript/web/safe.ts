@@ -1,21 +1,22 @@
+type Owner = {state:M.State;from:string;signer?:string};
 import type * as M from './models.js';
 import { find, findAll } from './dom.js';
 // The website never keeps a second private key. For every deposit or
 // withdrawal a fresh worker authenticates a user-selected backup, signs
 // a reviewed intent, returns a public proof, and is terminated.
-let dispose;
+let dispose: (()=>void)|undefined;
 export function stopSafe() {
   dispose?.();
   dispose = undefined;
 }
-const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g,c=>({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
-})[c]);
-const passwordField = (name,title) => `<label>${title}<input name="${name}" required
+})[c]!);
+const passwordField = (name: string,title: string) => `<label>${title}<input name="${name}" required
     type="password" autocomplete="off" minlength="16" maxlength="256"
     placeholder="16 or more characters" spellcheck="false"></label>`;
 
-export function safePage({state,head,a,from,wallet,algorithm,money,copied,icon}) {
+export function safePage({state,head,a,from,wallet,algorithm,money,copied,icon}: M.UI<'head'|'a'|'money'|'copied'|'icon'>&{state:M.State;from:string;wallet:boolean;algorithm?:number}) {
   const safes = Object.values<M.Safe>(state.safes ?? {}).filter(item=>item.owner===from).reverse();
   const liquid = state.accounts[from]?.balance ?? 0;
   const total = safes.reduce((n,item)=>n+item.balance,0);
@@ -84,7 +85,7 @@ export function safePage({state,head,a,from,wallet,algorithm,money,copied,icon})
   </section>`;
 }
 
-function readPassword(input) {
+function readPassword(input: HTMLInputElement) {
   const value = input.value;
   input.value = '';
   if (value.length < 16 || value.length > 256 || value.trim().length < 16 || !value.isWellFormed())
@@ -93,39 +94,40 @@ function readPassword(input) {
 }
 
 export function mountSafe({state,from,signer,live,rpc,units,validAddress,downloadJson,
-  popup,modal,review,money,copied,kv,icon,notify}) {
+  popup,modal,review,money,copied,kv,icon,notify}: M.UI<'rpc'|'units'|'validAddress'|'downloadJson'|'popup'|'modal'|'review'|'money'|'copied'|'kv'|'icon'|'notify'>&Owner&{live:()=>Owner}) {
   const root = document.querySelector('#safeDesk');
   if (!root) return;
-  const keyForm = find(root, '#safeKeyForm', HTMLFormElement);
-  const transfer = find(root, '#safeTransferForm', HTMLFormElement);
+  const keyForm = find(root, '#safeKeyForm', HTMLFormElement)!;
+  const transfer = find(root, '#safeTransferForm', HTMLFormElement)!;
   if (!signer || !keyForm || !transfer) return;
-  const get = selector => root.querySelector(selector);
-  const status = (form,msg,bad=false) => {
-    const el = form.querySelector('.safestatus');
+  const get = (selector: string) => root.querySelector<HTMLElement>(selector)!;
+  const status = (form: HTMLFormElement,msg: string,bad=false) => {
+    const el = form.querySelector('.safestatus')!;
     el.textContent = msg;
     el.classList.toggle('bad',bad);
   };
-  const backupInput=find(transfer,'[name=backup]',HTMLInputElement);
-  const destinationInput=find(transfer,'[name=to]',HTMLInputElement);
+  const backupInput=find(transfer,'[name=backup]',HTMLInputElement)!;
+  const destinationInput=find(transfer,'[name=to]',HTMLInputElement)!;
   const network = state.network;
-  let selected, generatedKey, cancel, disposed = false;
+  let selected: M.Safe|null, generatedKey: string|undefined, cancel: (()=>void)|undefined, disposed = false;
   const current = () => {
     const c = live();
     if (disposed || !root.isConnected || c.signer !== signer || c.from !== from || c.state?.network !== network)
       throw Error('Wallet or network changed. Open the vault again.');
     return c.state;
   };
-  function workerJob(data):Promise<{backup?:{key:string};proof?:string}> {
+  function workerJob(data: {op:string;password:Uint8Array<ArrayBuffer>;[key:string]:unknown}):Promise<{backup?:{key:string};proof?:string}> {
     if (cancel) throw Error('An approval is already in progress.');
     return new Promise((resolve,reject)=>{
       const worker = new Worker('/safe-worker.js',{type:'module'});
       const timer = setTimeout(()=>end(Error('Approval timed out. Please try again.')), 120000);
-      function end(error:Error,value?:{backup?:{key:string};proof?:string}) {
+      function end(error:Error|null,value?:{backup?:{key:string};proof?:string}) {
         clearTimeout(timer);
         worker.terminate();
         cancel = undefined;
         if (error) reject(error);
-        else resolve(value);
+        else if(value) resolve(value);
+        else reject(Error('Empty response from backup worker.'));
       }
       cancel = () => end(Error('Operation canceled.'));
       worker.onerror = event => {
@@ -142,7 +144,7 @@ export function mountSafe({state,from,signer,live,rpc,units,validAddress,downloa
     cancel?.();
     keyForm.reset();
     transfer.reset();
-    const pw = modal.querySelector('#safeAuthorize input[type=password]');
+    const pw = modal.querySelector<HTMLInputElement>('#safeAuthorize input[type=password]');
     if (pw) pw.value = '';
     window.removeEventListener('pagehide',shutdown);
   };
@@ -151,11 +153,11 @@ export function mountSafe({state,from,signer,live,rpc,units,validAddress,downloa
 
   // Use dedicated listeners. File contents and passwords never enter the
   // generic action builder, history, localStorage or the HTTP request body.
-  function handle(form,callback) {
+  function handle(form: HTMLFormElement,callback: ()=>Promise<void>) {
     form.addEventListener('submit',async event=>{
       event.preventDefault();
       event.stopPropagation();
-      const button = form.querySelector('button[type=submit]');
+      const button = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
       if (button.disabled || disposed) return;
       button.disabled = true;
       try {
@@ -163,29 +165,30 @@ export function mountSafe({state,from,signer,live,rpc,units,validAddress,downloa
         current();
         await callback();
       } catch(error) {
-        if (!disposed && form.isConnected) status(form,error.message,true);
+        if (!disposed && form.isConnected) status(form,(error instanceof Error ? error.message : String(error)),true);
       } finally {
-        for (const field of form.querySelectorAll('input[type=password]')) field.value = '';
+        for (const field of form.querySelectorAll<HTMLInputElement>('input[type=password]')) field.value = '';
         button.disabled = false;
       }
     });
   }
 
   handle(keyForm,async()=>{
-    const secret=find(keyForm,'[name=secret]',HTMLInputElement), repeat=find(keyForm,'[name=repeat]',HTMLInputElement);
+    const secret=find(keyForm,'[name=secret]',HTMLInputElement)!, repeat=find(keyForm,'[name=repeat]',HTMLInputElement)!;
     if (secret.value !== repeat.value) throw Error('The two key passwords differ.');
     repeat.value = '';
     const password = readPassword(secret);
     status(keyForm,'Generating an independent key and encrypting its backup…');
     const {backup} = await workerJob({op:'create',password,network,owner:from});
     current();
+    if(!backup) throw Error('The worker returned no encrypted backup.');
     generatedKey = backup.key;
     downloadJson('Orethium-safe-'+backup.key.slice(0,12)+'.json',backup);
     backupInput.value = '';
     status(keyForm,'Download requested for key '+backup.key.slice(0,12)+'… Select the file below to confirm it opens.');
   });
 
-  function configure(s) {
+  function configure(s: M.Safe|null) {
     selected = s;
     keyForm.reset();
     transfer.reset();
@@ -206,28 +209,28 @@ export function mountSafe({state,from,signer,live,rpc,units,validAddress,downloa
   findAll(root, '[data-safewithdraw]', HTMLButtonElement).forEach(el=>{
     el.onclick=()=>{
       try {
-        const s = current().safes?.[el.dataset.safewithdraw];
+        const s = current().safes?.[el.dataset.safewithdraw!];
         if (!s || s.owner !== from || !s.balance) throw Error('Choose an active vault for this account.');
         if (!cancel) configure(s);
-      } catch (error) {notify(error.message,true);}
+      } catch (error) {notify((error instanceof Error ? error.message : String(error)),true);}
     };
   });
   get('#safeReset').onclick=()=>{if (!cancel) configure(null);};
 
   handle(transfer,async()=>{
     if (cancel) throw Error('Finish the key operation first.');
-    const backup=backupInput, to=destinationInput, amount=find(transfer,'[name=amount]',HTMLInputElement);
-    const file = backup.files[0];
+    const backup=backupInput, to=destinationInput, amount=find(transfer,'[name=amount]',HTMLInputElement)!;
+    const file = backup!.files![0];
     const value = units(amount.value);
     const vault = selected;
-    const destination = to.value.trim();
+    const destination = to!.value.trim();
     if (vault && !validAddress(destination)) throw Error('Check all 61 characters of the recipient address.');
     if (!file || !file.size || file.size > 4096) throw Error('Select an encrypted savings key JSON file.');
     let packet;
     try {packet = JSON.parse(await file.text());}
     catch {throw Error('The key backup must be a valid JSON file.');}
     const snapshot = current();
-    if (vault !== selected || file !== backup.files[0] || value !== units(amount.value) || destination !== to.value.trim())
+    if (vault !== selected || file !== backup!.files![0] || value !== units(amount.value) || destination !== to!.value.trim())
       throw Error('Vault details changed. Review the current selection again.');
     if (packet?.format !== 'OTH-SAFE-1' || !/^[0-9a-f]{64}$/.test(packet.key) ||
         typeof packet.key !== 'string' || packet.owner !== from || packet.network !== network)
@@ -252,8 +255,8 @@ export function mountSafe({state,from,signer,live,rpc,units,validAddress,downloa
         <button type="submit" class="btn primary">${icon('key-round',16)} Sign with second key</button>
         <div class="safestatus" role="alert"></div>
       </form>`);
-    const approval = modal.querySelector('#safeAuthorize');
-    let cancelApproval;
+    const approval = modal.querySelector('#safeAuthorize') as M.Form;
+    let cancelApproval: (()=>void)|undefined;
     const clear = () => {
       approval.reset();
       // The wallet may already have removed this password form on close.
@@ -267,7 +270,7 @@ export function mountSafe({state,from,signer,live,rpc,units,validAddress,downloa
       async function checkState() {
         const head = await rpc('status');
         const state = current();
-        if (!active() || head.network !== network || head.tip !== state.blocks.at(-1).hash ||
+        if (!active() || head.network !== network || head.tip !== state.blocks.at(-1)!.hash ||
             (state.accounts[from]?.nonce ?? 0)+1 !== nonce)
           throw Error('The account or block changed. Cancel and review again.');
       }

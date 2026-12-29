@@ -1,8 +1,9 @@
+import type * as M from './models.js';
 import { findAll } from './dom.js';
 import { icon } from './icons.js';
 const pref = 'orethium.motion';
 const os = window.matchMedia('(prefers-reduced-motion: reduce)');
-let sessionMotion;
+let sessionMotion: string|null|undefined;
 function allowed() {
   let choice=sessionMotion;
   if(choice===undefined){
@@ -10,10 +11,10 @@ function allowed() {
   }
   return choice==='on'||(!os.matches&&choice!=='off');
 }
-const $ = (s) => document.querySelector(s);
-let stepTimer,
-  observer,
-  current,
+const $ = (s: string) => document.querySelector<HTMLElement>(s);
+let stepTimer: ReturnType<typeof setTimeout>,
+  observer: IntersectionObserver,
+  current: string,
   savedStep = 0,
   manual = false;
 function refreshToggle() {
@@ -59,7 +60,7 @@ function atmosphere(city = false) {
   }
   </svg></span>`;
 }
-function journey(flow, state, online, ready, art) {
+function journey(flow: string[][], state: M.State, online: boolean, ready: boolean, art: string) {
   const active = state.validators.map((v) => online && v.online && v.height === state.height);
   const count = active.filter(Boolean).length;
   const left = 'M155 151H226Q242 151 255 138L292 101Q305 88 321 88H412';
@@ -143,9 +144,9 @@ function showStep(step:number) {
   if (!panel) return;
   panel.dataset.step = String(step);
   savedStep = step;
-  for (const el of panel.querySelectorAll('[data-phase]'))
-    el.setAttribute('aria-pressed', String(+el.dataset.phase === step));
-  for (const el of panel.querySelectorAll('[data-info]')) el.hidden = +el.dataset.info !== step;
+  for (const el of panel.querySelectorAll<HTMLElement>('[data-phase]'))
+    el.setAttribute('aria-pressed', String(+el.dataset.phase! === step));
+  for (const el of panel.querySelectorAll<HTMLElement>('[data-info]')) el.hidden = +el.dataset.info! !== step;
 }
 function schedule() {
   clearInterval(stepTimer);
@@ -201,7 +202,7 @@ document.addEventListener('click', (event) => {
   if (step || event.target.closest('[data-next-phase]')) {
     manual = true;
     clearInterval(stepTimer);
-    showStep(step ? +step.getAttribute('data-phase') : (savedStep + 1) % 3);
+    showStep(step ? +step.getAttribute('data-phase')! : (savedStep + 1) % 3);
   }
 });
 document.addEventListener('visibilitychange', schedule);

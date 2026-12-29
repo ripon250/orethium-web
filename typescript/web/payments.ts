@@ -2,16 +2,16 @@ import type * as M from './models.js';
 import { find } from './dom.js';
 import {validAddress} from './crypto.js';
 const maxFile=256*1024;
-const splitRow = row => row.includes(',')
+const splitRow = (row: string) => row.includes(',')
   ? row.split(',').map(value=>value.trim().replace(/^"([^"]*)"$/,'$1'))
   : row.split(/[ \t]+/);
-function payoutRows(text){
+function payoutRows(text: string){
   if(typeof text!=='string'||text.length>maxFile)throw Error('Use a payout list up to 256 KB.');
   const rows=text.split(/\r\n?|\n/).map(x=>x.trim()).filter(Boolean);
   if(rows.length && /^(address|recipient|to),amount$/i.test(splitRow(rows[0]).join(',')))rows.shift();
   return rows;
 }
-export function parsePayouts(data,units,from){
+export function parsePayouts(data: M.Fields,units: (value:string)=>number,from?: string){
   if(!['multi','individual'].includes(data.delivery))throw Error('Choose a delivery method.');
   const multi=data.delivery==='multi',limit=multi?2048:32;
   const rows=payoutRows(data.recipients);
@@ -35,12 +35,12 @@ export function parsePayouts(data,units,from){
     : payments.map(payment=>({type:'transfer',...payment,memo}));
   return {batch,total,payments,multi,memo};
 }
-export function payoutCredit(action,address){
+export function payoutCredit(action: M.Action,address?: string){
   if(action.type==='multiTransfer')return action.payments.find(p=>p.to===address)?.amount;
   if(['transfer','relay','sendName','requestPay'].includes(action.type)&&action.to===address)return action.amount;
 }
-export const payoutTotal = payments => payments.reduce((sum,p)=>sum+p.amount,0);
-export function payoutDetails(payments,{kv,money,copied}){
+export const payoutTotal = (payments: M.Payment[]) => payments.reduce((sum,p)=>sum+p.amount,0);
+export function payoutDetails(payments: M.Payment[],{kv,money,copied}: M.UI<'kv'|'money'|'copied'>){
   const groups=[];
   for(let i=0;i<payments.length;i+=32){
     const group=payments.slice(i,i+32);
@@ -52,14 +52,14 @@ export function payoutDetails(payments,{kv,money,copied}){
   return '<div data-payout-total>'+kv('Total',money(payoutTotal(payments))+' OTH')+'</div>'+
     kv('Recipients',payments.length.toLocaleString('en-US'))+groups.join('');
 }
-export function mountPayouts({units,from,money}){
+export function mountPayouts({units,from,money}: M.UI<'units'|'money'>&{from:string}){
   const form=find(document, 'form[data-op="batchPay"]', HTMLFormElement);
   if(!form)return;
-  const csv=find(form,'[name=csv]',HTMLInputElement);
-  const recipients=find(form,'[name=recipients]',HTMLTextAreaElement);
-  const delivery=find(form,'[name=delivery]',HTMLSelectElement);
-  const memo=find(form,'[name=memo]',HTMLInputElement);
-  const summary=form.querySelector('[data-payout-preview]');
+  const csv=find(form,'[name=csv]',HTMLInputElement)!;
+  const recipients=find(form,'[name=recipients]',HTMLTextAreaElement)!;
+  const delivery=find(form,'[name=delivery]',HTMLSelectElement)!;
+  const memo=find(form,'[name=memo]',HTMLInputElement)!;
+  const summary=form.querySelector('[data-payout-preview]')!;
   const update=()=>{
     const multi=delivery.value==='multi';
     summary.textContent=multi?'One transaction · up to 2,048 recipients':'Separate transactions · up to 32 recipients';
@@ -68,9 +68,9 @@ export function mountPayouts({units,from,money}){
       const {payments,total,batch}=parsePayouts({delivery:delivery.value,recipients:recipients.value,memo:memo.value},units,from);
       summary.textContent=payments.length.toLocaleString('en-US')+' recipient'+(payments.length===1?'':'s')+' · '+
         money(total)+' OTH · '+batch.length+' transaction'+(batch.length===1?'':'s');
-    }catch(e){summary.textContent=e.message}
+    }catch(e){summary.textContent=(e instanceof Error ? e.message : String(e))}
   };
-  let timer;
+  let timer: ReturnType<typeof setTimeout>;
   recipients.addEventListener('input',()=>{
     csv.value='';
     clearTimeout(timer);
@@ -79,28 +79,28 @@ export function mountPayouts({units,from,money}){
   delivery.addEventListener('change',update);
   memo.addEventListener('input',update);
   csv.addEventListener('change',async()=>{
-    const file=csv.files[0];
+    const file=csv.files![0];
     if(!file)return;
     clearTimeout(timer);
     // A failed replacement must not leave the previous file ready to pay.
     recipients.value='';
     summary.textContent='Reading payout list…';
-    const submit=form.querySelector('button');
+    const submit=form.querySelector('button')!;
     submit.disabled=csv.disabled=recipients.readOnly=true;
     try{
       if(!file.size||file.size>maxFile)throw Error('Choose a non-empty CSV file up to 256 KB.');
       const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
-      if(!form.isConnected||csv.files[0]!==file)return;
+      if(!form.isConnected||csv.files![0]!==file)return;
       recipients.value=text;
       update();
     }catch(e){
       csv.value='';
-      summary.textContent='Import failed. '+(e instanceof TypeError?'Choose a UTF-8 CSV file.':e.message);
+      summary.textContent='Import failed. '+(e instanceof TypeError?'Choose a UTF-8 CSV file.':(e instanceof Error ? e.message : String(e)));
     }finally{submit.disabled=csv.disabled=recipients.readOnly=false}
   });
   update();
 }
-export function paymentTools({state,from,hybrid,form,head,tabs,split,kv,panel,money,field,to,amt,copied,btn,a}){
+export function paymentTools({state,from,hybrid,form,head,tabs,split,kv,panel,money,field,to,amt,copied,btn,a}: M.UI<'form'|'head'|'tabs'|'split'|'kv'|'panel'|'money'|'field'|'to'|'amt'|'copied'|'btn'|'a'>&{state:M.State;from:string;hybrid:boolean}){
   const escrow=location.pathname==='/payments/escrow';
   const nav=tabs([['/payments','Invoices'],['/payments/batch','Batch pay'],['/payments/escrow','Escrow'],['/merchant','Gateway']]);
   if(!escrow)return head('Wallet tools','Batch payments',hybrid?'Pay up to 2,048 wallets with one hybrid transaction. Review every amount before signing.':'Pay up to 32 wallets together. Unlock a hybrid wallet to send one transaction to up to 2,048 recipients.')+nav+

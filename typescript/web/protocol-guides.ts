@@ -1,7 +1,7 @@
 import type * as M from './models.js';
 // Each displayed JavaScript sample is a complete Node module. The page only
 // renders source text. It never creates keys or submits transactions itself.
-const demo = (body, extra = '') => `import {
+const demo = (body: string, extra = '') => `import {
   generateFastWallet, createDevGenesis, applyBlock,
   signTx, UNIT${extra}
 } from './ledger/index.mjs'

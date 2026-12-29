@@ -1,4 +1,4 @@
-export const evidence:{date:string;node:string;cpu:string;hybrid:string;transport:string;links:number;txs:number;batch:number;rounds:number;tps:number;elapsed:number;serial:number;parallel:number;screenChecks:number;latency:{total:number;mean:number;median:number;p95:number;max:number};[name:string]:unknown}={
+export const evidence={
   "hybridSample": {
     "version": "0.5.0",
     "capturedAt": "2026-12-28T06:57:00.678Z",

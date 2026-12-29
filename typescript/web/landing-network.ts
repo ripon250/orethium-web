@@ -69,7 +69,7 @@ export function landingNetwork(){
   </section>`;
 }
 
-export function updateLandingNetwork(status:{profile:string;connected:boolean;quorum:number;height:number;tip:string},providers:{id:number;index:number;hash:string;height:number;ready:boolean}[]){
+export function updateLandingNetwork(status:{profile:string;connected:boolean;quorum:number;height:number;tip:string}|null,providers:{id:number;index:number;hash:string;height:number;ready:boolean}[]|null){
   const panel=document.querySelector('.ln-home .ln-pilot');
   if(!panel)return;
   const live=status?.profile==='testnet'&&status.connected===true&&status.quorum===5&&
@@ -77,14 +77,14 @@ export function updateLandingNetwork(status:{profile:string;connected:boolean;qu
   const synced=seats.map((_,i)=>live&&providers.some(p=>p.id===i+1&&p.ready===true&&
     p.height===status.height&&p.hash===status.tip));
   const count=synced.filter(Boolean).length;
-  panel.querySelector('.ln-count').textContent=live?count+' / 7':'—';
-  panel.querySelector('.ln-tip').textContent=live?'#'+status.height.toLocaleString('en-US'):'—';
-  panel.querySelector('.ln-state').textContent=!live?'Offline':count<5?'Syncing':'Online';
+  panel.querySelector('.ln-count')!.textContent=live?count+' / 7':'—';
+  panel.querySelector('.ln-tip')!.textContent=live?'#'+status.height.toLocaleString('en-US'):'—';
+  panel.querySelector('.ln-state')!.textContent=!live?'Offline':count<5?'Syncing':'Online';
   panel.classList.toggle('ln-ready',count>=5);
   panel.classList.toggle('ln-stopped',live&&providers.some(p=>p.index===0&&!p.ready));
   panel.querySelectorAll('[data-seat]').forEach((node,i)=>node.classList.toggle('ln-sync',synced[i]));
   panel.querySelectorAll('[data-link]').forEach(link=>{
-    const [a,b]=link.getAttribute('data-link').split('-').map(Number);
+    const [a,b]=link.getAttribute('data-link')!.split('-').map(Number);
     link.classList.toggle('ln-sync',synced[a]&&synced[b]);
   });
 }

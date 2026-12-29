@@ -1,6 +1,7 @@
+import type * as M from './models.js';
 import { findAll } from './dom.js';
-export function liveRate(r){return r ? r.tps.toFixed(2)+' TPS · '+r.transactions+' transactions · '+r.credits+' credits · '+r.votes+' votes excluded' : 'Waiting for local status'}
-function operationsView({ head, state, panel, icon, tabs, a, kv, num, evidence, btn, esc }) {
+export function liveRate(r: M.PerformanceSample){return r ? r.tps.toFixed(2)+' TPS · '+r.transactions+' transactions · '+r.credits+' credits · '+r.votes+' votes excluded' : 'Waiting for local status'}
+function operationsView({ head, state, panel, icon, tabs, a, kv, num, evidence, btn, esc }: M.UI<'head'|'panel'|'icon'|'tabs'|'a'|'kv'|'num'|'evidence'|'btn'|'esc'>&{state:M.State}) {
   const part = location.pathname.split('/')[2],
     r = evidence.servers,
     q = evidence.throughput,
@@ -12,14 +13,14 @@ function operationsView({ head, state, panel, icon, tabs, a, kv, num, evidence, 
     ['/operations/release', 'Readiness'],
     ['/community', 'Community lab'],
   ]);
-  const jump = (slug, label) => a('/developers/' + slug, label, 'arrow-up-right', 'textlink');
-  const check = (t, v, ok = true) =>
+  const jump = (slug: string, label: string) => a('/developers/' + slug, label, 'arrow-up-right', 'textlink');
+  const check = (t: string, v: unknown, ok = true) =>
     `<div class="opcheck ${ok ? '' : 'waiting'}">${icon(ok ? 'circle-check' : 'clock-3', 16)}<span>${t}</span><b>${v}</b></div>`;
-  const f = (n) => num(Math.round(n));
+  const f = (n: number) => num(Math.round(n));
   if (part === 'speed') {
     const best = q.featured, x = evidence.fast;
     const max = Math.max(...q.results.map((x) => Math.max(...x.trials)));
-    const runs = [{ size: '0.3', label: 'Baseline · 32', tps: q.baseline.tps }, ...q.results];
+    const runs: {size:string|number;label?:string;tps:number;pipeline?:boolean;capturedAt?:string}[] = [{ size: '0.3', label: 'Baseline · 32', tps: q.baseline.tps }, ...q.results];
     const rows = runs
       .map(
         (x, i) =>
@@ -48,7 +49,7 @@ function operationsView({ head, state, panel, icon, tabs, a, kv, num, evidence, 
           </g></svg>
           <div><b>${(x.matched.medianTPS/x.baselineTPS).toFixed(2)}×</b><small>32 payments</small></div>
         </div>
-        <div class="v-legend">${[['Atomic · 144',x.pipeline.medianTPS],['Matched · 32',x.matched.medianTPS],['V0.5 · 32',x.baselineTPS]].map(([k,v])=>`<div><i></i>${k}<b>${v.toFixed(2)} TPS</b></div>`).join('')}</div></div>
+        <div class="v-legend">${[['Atomic · 144',x.pipeline.medianTPS],['Matched · 32',x.matched.medianTPS],['V0.5 · 32',x.baselineTPS]].map(([k,v])=>`<div><i></i>${k}<b>${Number(v).toFixed(2)} TPS</b></div>`).join('')}</div></div>
       </section>
       <div class="v-live">${icon('activity',18)}<b>Live node · 60s</b><span id="recent-rate">${liveRate(state.recentPerformance)}</span></div>
       <div id="fast-result" aria-live="polite"></div>
@@ -113,23 +114,23 @@ function operationsView({ head, state, panel, icon, tabs, a, kv, num, evidence, 
    ${panel('layers-3', 'Other experiments', `<div class="stack">${a('/operations/speed', 'Compare signed transfer rates', 'gauge')}${a('/operations/release', 'Check release readiness', 'list-filter')}${a('/network', 'Inspect the active preview mesh', 'network')}${a('/mining', 'Try a proof of work', 'cpu')}</div>`)}</div>`
   );
 }
-function mountOperations({ rpc, notify, fail, downloadJson, popup, btn, modal, esc, evidence }) {
-  const $ = (s) => document.querySelector(s),
+function mountOperations({ rpc, notify, fail, downloadJson, popup, btn, modal, esc, evidence }: M.UI<'rpc'|'notify'|'fail'|'downloadJson'|'popup'|'btn'|'modal'|'esc'|'evidence'>) {
+  const $ = (s: string) => document.querySelector<HTMLButtonElement>(s)!,
     q = evidence.throughput;
   const services=$('.op-services');
   if(services){
     const update=(id:number,ok:boolean,label:string,detail:string,url?:string)=>{
-      const card=services.querySelector('[data-local-service="'+id+'"]');
+      const card=services.querySelector<HTMLElement>('[data-local-service="'+id+'"]')!;
       card.dataset.status=ok?'online':'waiting';
-      card.querySelector('strong').textContent=label;
-      card.querySelector('p').textContent=detail;
-      const link=card.querySelector('a');
+      card.querySelector('strong')!.textContent=label;
+      card.querySelector('p')!.textContent=detail;
+      const link=card.querySelector('a')!;
       link.hidden=!url;
       if(!url){link.removeAttribute('href');return}
       link.href=url;
       if(id!==0){link.target='_blank';link.rel='noopener noreferrer'}
     };
-    const endpoint=(s,path)=>s?.online&&Number.isSafeInteger(s.port)&&s.port>0&&s.port<=65535
+    const endpoint=(s: {online:boolean;port:number},path: string)=>s?.online&&Number.isSafeInteger(s.port)&&s.port>0&&s.port<=65535
       ?'http://127.0.0.1:'+s.port+path:undefined;
     const checkServices=async()=>{
       if(!services.isConnected)return;
@@ -137,7 +138,7 @@ function mountOperations({ rpc, notify, fail, downloadJson, popup, btn, modal, e
         try{
           const s=await rpc('status');
           if(!services.isConnected)return;
-          const peers=s.validators.filter(v=>v.online&&v.height===s.height).length;
+          const peers=s.validators.filter((v:M.Validator)=>v.online&&v.height===s.height).length;
           const {reader,pool}=s.companions||{};
           const sync=reader?.online&&reader.connected&&reader.tip===s.tip&&reader.height===s.height;
           update(0,peers===4,peers+' / 4 at tip','Block #'+s.height+' · '+s.quorum+' votes required','/network');
@@ -178,7 +179,7 @@ function mountOperations({ rpc, notify, fail, downloadJson, popup, btn, modal, e
           areaFast.innerHTML=`<div class="v-new" data-finished="true"><b>Latest test · replay verified</b><span>${r.pipeline.medianTPS.toFixed(2)} TPS · ${r.matched.medianTPS.toFixed(2)} matched TPS · ${Math.round(r.payout.medianCreditsPerSecond).toLocaleString('en-US')} credits/s</span><button class="textlink" id="latestfast">Save report ↗</button></div>`;
           $('#latestfast').onclick=()=>downloadJson('Orethium-local-performance.json',r);
         } else if(x.last) areaFast.textContent=x.last.message;
-      }catch(e){btnRun.disabled=false;areaFast.textContent=e.message}
+      }catch(e){btnRun.disabled=false;areaFast.textContent=(e instanceof Error ? e.message : String(e))}
       finally {querying=false}
     }
     btnRun.onclick=()=>{
@@ -186,15 +187,15 @@ function mountOperations({ rpc, notify, fail, downloadJson, popup, btn, modal, e
       $('#startfast').onclick=()=>{modal.close();poll(true)};
     };
     poll();
-    const select = (idx) => {
+    const select = (idx: number) => {
       const x = idx
         ? q.results[idx - 1]
         : { ...q.baseline, size: 32, trials: [q.baseline.tps], count: 768 };
       findAll(document, '.runrow', HTMLButtonElement)
-        .forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.measure === idx)));
-      measurements.innerHTML = `<strong>${x.tps.toLocaleString('en-US', { maximumFractionDigits: 1 })} <small>TPS</small></strong><p>${idx ? 'v0.5 · ' + x.size + ' per batch' : 'v0.3 historical run'} · ${x.count.toLocaleString('en-US')} transfers</p>${x.trials.map((v, i) => `<div class="opcheck"><span>Trial 0${i + 1}</span><b>${v.toFixed(2)} TPS</b></div>`).join('')}<div class="opcheck"><span>Batch P95</span><b>${(x.p95 || 114.878).toFixed(1)} ms</b></div><div class="opcheck"><span>Relative to v0.3</span><b>${(x.tps / q.baseline.tps).toFixed(2)}×</b></div>`;
+        .forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.measure! === idx)));
+      measurements.innerHTML = `<strong>${x.tps.toLocaleString('en-US', { maximumFractionDigits: 1 })} <small>TPS</small></strong><p>${idx ? 'v0.5 · ' + x.size + ' per batch' : 'v0.3 historical run'} · ${x.count.toLocaleString('en-US')} transfers</p>${x.trials.map((v, i) => `<div class="opcheck"><span>Trial 0${i + 1}</span><b>${Number(v).toFixed(2)} TPS</b></div>`).join('')}<div class="opcheck"><span>Batch P95</span><b>${(('p95' in x && x.p95) || 114.878).toFixed(1)} ms</b></div><div class="opcheck"><span>Relative to v0.3</span><b>${(x.tps / q.baseline.tps).toFixed(2)}×</b></div>`;
     };
-    findAll(document, '.runrow', HTMLButtonElement).forEach((b) => { b.onclick = () => select(+b.dataset.measure); });
+    findAll(document, '.runrow', HTMLButtonElement).forEach((b) => { b.onclick = () => select(+b.dataset.measure!); });
     select(1 + q.results.findIndex((x) => x.capturedAt === q.featured.capturedAt));
     return;
   }
@@ -202,20 +203,20 @@ function mountOperations({ rpc, notify, fail, downloadJson, popup, btn, modal, e
     go = $('#drill'),
     note = $('#drillnote');
   if (!area) return;
-  const paint = (r, recent) => {
+  const paint = (r: typeof evidence.servers, recent: boolean) => {
     const m = r.measurements,
       f = r.recovery;
     area.innerHTML = `<div class="eyebrow">${recent ? 'Latest test' : 'Release test'} · ${esc(new Date(r.capturedAt).toLocaleString('en-US'))}<button class="textlink" id="exportdrill">Save report ↗</button></div>
      <div class="opnumbers"><div><small>Servers back at tip</small><strong>${f.matchingTips} / 4</strong></div><div><small>Votes during outage</small><strong>${f.votesDuringOutage} / 4</strong></div><div><small>Finalized payments</small><strong>${m.finalizedDistinctPayments}</strong></div><div><small>HTTP test · TPS</small><strong>${m.endToEndTps.toFixed(1)}</strong></div></div><p class="hint">V0${f.stoppedLeader} stopped. V0${f.fallbackLeader} proposed the next block. The returning server fetched ${f.missingBlocksPulled} missed block${f.missingBlocksPulled === 1 ? '' : 's'}. All four tips matched after replay.</p>`;
     $('#exportdrill').onclick = () => downloadJson('Orethium-server-test.json', r);
   };
-  const update = async (launch) => {
+  const update = async (launch: boolean) => {
     if (!area.isConnected) return;
     try {
       go.disabled = true;
       const x = await rpc('drill', launch ? { confirm: 'local-servers' } : undefined);
       if (!area.isConnected) return;
-      area.closest('.wrap').classList.toggle('drilling', x.running);
+      area.closest('.wrap')!.classList.toggle('drilling', x.running);
       if (x.last?.passed) paint(x.last.report, true);
       if (x.running) {
         note.textContent =
@@ -232,7 +233,7 @@ function mountOperations({ rpc, notify, fail, downloadJson, popup, btn, modal, e
       }
     } catch (e) {
       go.disabled = false;
-      note.textContent = e.message;
+      note.textContent = (e instanceof Error ? e.message : String(e));
     }
   };
   paint(evidence.servers, false);

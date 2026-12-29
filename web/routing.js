@@ -25,7 +25,7 @@ export function stakingRewards(state, owner) {
 // Preserve every transaction and the selected validator's full signature.
 export async function evidenceReport(validator, firstFile, secondFile) {
   if (!Number.isSafeInteger(validator) || validator<1 || validator>7) throw Error('Select a validator.');
-  const size=value=>new TextEncoder().encode(value).length;
+  const size=(value)=>new TextEncoder().encode(value).length;
   async function read(file) {
     if (!file?.size || file.size>4*1024*1024) throw Error('Select two signed JSON blocks up to 4 MiB each.');
     let block;
@@ -56,7 +56,7 @@ export function previewUnits(value){
   const units=Number(whole)*1e6+Number(part.padEnd(6,'0'));
   if(Number.isSafeInteger(units)&&units>0)return units;
 }
-const pct=m=>Number((m/1000).toFixed(3))+'%';
+const pct=(m)=>Number((m/1000).toFixed(3))+'%';
 export const rateOf=(t,p)=>t.tiered?(p?pct(creatorFeeMilliPct(p))+' · Tiered':'Tiered · 0.05–0.95%'):pct(10*(t.creatorFeeBps||0));
 export function destinations(t,p,me,{esc,kv,copied},detail=false) {
   const policy=t.feePolicy||{mode:'creator'};
@@ -108,7 +108,7 @@ export function displayPolicy(el,v,f){
   const display=tiered&&launch?pct(creatorFeeMilliPct({tiered:true,oth,token,supply})):tiered?'Tiered':rate+'%';
   el('#showRate').textContent=on?display:'Off';
   el('#showMode').textContent=on?mode:'No fee';
-  el('#feeExample').textContent=on?(tiered?(launch?'Opening rate '+display+'. ':'0.05–0.95 OTH per 100 OTH traded. '):f.elements.creatorRate.validity.valid?rate+' OTH per 100 OTH traded. ':'Choose 0.01–5%. ')+mode+'. ':'No creator charges. ';
+  el('#feeExample').textContent=on?(tiered?(launch?'Opening rate '+display+'. ':'0.05–0.95 OTH per 100 OTH traded. '):f.querySelector('[name=creatorRate]').validity.valid?rate+' OTH per 100 OTH traded. ':'Choose 0.01–5%. ')+mode+'. ':'No creator charges. ';
   for(const b of f.querySelectorAll('[data-pct]'))b.setAttribute('aria-pressed',String(Number(b.dataset.pct)===rate));
 }
 export function signedPolicy(v,from){

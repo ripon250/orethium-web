@@ -1,10 +1,14 @@
+type WalletView = M.UI<'esc'|'money'|'a'|'btn'|'icon'|'mini'|'copied'|'cut'|'form'|'field'|'tokenLogo'|'txRow'|'when'> & {
+  state:M.State;wallet:M.WalletKey|null;w:M.LocalAccount;me:string;active:string;online:boolean;
+  signature:string;top:string;pick:string;controlled:string;recent:M.Transfer[];coin:string;hybrid:boolean;
+};
 import type * as M from './models.js';
 import {newRecoveryPhrase, normalizePhrase, recoverPhrase, importPrivateSeed, exportPrivateSeed} from './crypto.js';
 
-export function walletLayout(ctx) {
+export function walletLayout(ctx: WalletView) {
   const {state,wallet,w,me,active,online,signature,top,pick,controlled,recent,coin,esc,money,
     a,btn,icon,mini,copied,cut,form,field,tokenLogo,txRow,when,hybrid}=ctx;
-  const credit=(t)=>t.balances[me]||0;
+  const credit=(t: M.Token)=>t.balances[me]||0;
   const pending=new Map();
   const escrow=new Map();
   for(const order of Object.values<M.Order>(state.limitOrders??{})){
@@ -15,7 +19,7 @@ export function walletLayout(ctx) {
   for(const s of Object.values<M.Stream>(state.streams??{})){
     if(s.to===me && s.claimed<s.amount)pending.set(s.symbol,(pending.get(s.symbol)??0)+(s.amount-s.claimed));
   }
-  const locked=t=>Object.values<M.TokenLock>(t.locks||{}).reduce((n,l)=>n+(l.owner===me?l.amount:0),
+  const locked=(t: M.Token)=>Object.values<M.TokenLock>(t.locks||{}).reduce((n,l)=>n+(l.owner===me?l.amount:0),
     (pending.get(t.symbol)??0)+(escrow.get(t.symbol)??0));
   const assets=Object.values<M.Token>(state.tokens).filter(t=>credit(t)||locked(t)||t.owner===me||t.feePaid?.[me]);
   const signal=`<span class="wo-signal ${online?'':'wo-stale'}"><i></i>${online?'Block #'+state.height:'Offline'}</span>`;
@@ -91,22 +95,22 @@ export function walletLayout(ctx) {
 
 // A portable, explicitly unverified balance view. No private wallet metadata,
 // signing keys or transaction data enter this export.
-export function walletSnapshot(state,address) {
+export function walletSnapshot(state: M.State,address: string) {
   const account=state.accounts[address];
   return {
-    format:'OTH-BALANCES-1',address,network:state.network,height:state.height,tip:state.blocks.at(-1).hash,
+    format:'OTH-BALANCES-1',address,network:state.network,height:state.height,tip:state.blocks.at(-1)!.hash,
     available:account?.balance||0,staked:account?.staked||0,
     tokens:Object.values<M.Token>(state.tokens).filter(t=>t.balances[address]>0).map(t=>[t.symbol,t.balances[address]])
   };
 }
 
-export function walletDialogs({modal,popup,btn,field,form,icon,validAddress,money,esc,to,a,downloadJson}) {
-  let generation=0, pendingPhrase='', timer;
+export function walletDialogs({modal,popup,btn,field,form,icon,validAddress,money,esc,to,a,downloadJson}: M.UI<'modal'|'popup'|'btn'|'field'|'form'|'icon'|'validAddress'|'money'|'esc'|'to'|'a'|'downloadJson'>) {
+  let generation=0, pendingPhrase='', timer: ReturnType<typeof setTimeout>;
   const secretKind='[data-wo-private]';
   const passField=(title='New password')=>field('password',title,'At least 12 characters','password','minlength="12" maxlength="256" autocomplete="new-password"');
   const passwords=()=>passField()+field('repeat','Confirm password','Repeat password','password','maxlength="256" autocomplete="new-password"');
-  const warning=text=>`<p class="wo-warning">${icon('triangle-alert',18)}<span>${text}</span></p>`;
-  const phraseFields=label=>field('phrase',label,'English words in order','password','autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="320"');
+  const warning=(text: string)=>`<p class="wo-warning">${icon('triangle-alert',18)}<span>${text}</span></p>`;
+  const phraseFields=(label: string)=>field('phrase',label,'English words in order','password','autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="320"');
   const close=()=>btn('close','Done','check','btn primary');
   function reset(){
     generation++;
@@ -123,18 +127,18 @@ export function walletDialogs({modal,popup,btn,field,form,icon,validAddress,mone
   modal.addEventListener('close',()=>{ if(!modal.open) reset(); });
   document.addEventListener('visibilitychange',()=>{ if(document.hidden)conceal(); });
   window.addEventListener('pagehide',conceal);
-  function show(title,body){
+  function show(title: string,body: string){
     generation++;
     clearTimeout(timer);
     popup(title,'<div data-wo-private>'+body+'</div>');
     timer=setTimeout(conceal,120000);
   }
-  function start(action,ctx){
+  function start(action: string,ctx: {wallet:M.WalletKey|null;active:string}){
     const {wallet,active}=ctx;
     if(action==='manageKeys'){
       popup('Manage keys',warning('Back up the active signing address. The active key can differ from an account you control.')+
         '<p class="wo-address">'+esc(active)+'</p><div class="wo-grid">'+btn('backup','Encrypted backup','download')+btn('recoverWords','Restore phrase','history')+
-        ([3,4].includes(wallet?.algorithm)?btn('revealSecret','Export private key','key-round')+btn('importSecret','Import private key','lock-keyhole'):'')+'</div>');
+        ([3,4].includes(wallet?.algorithm??0)?btn('revealSecret','Export private key','key-round')+btn('importSecret','Import private key','lock-keyhole'):'')+'</div>');
     }else if(action==='words'){
       show('Recovery words',warning('Create a new wallet. Only proceed in private. Record every word on paper. Never share, photograph or paste your words into a website you do not trust.')+
         '<div class="wo-grid">'+btn('generate12','12 words','key-round')+btn('generate24','24 words','shield-check','btn primary')+'</div><p class="hint">24 words provide more randomness. Your local password protects this device. It is separate from recovery.</p>');
@@ -159,9 +163,9 @@ export function walletDialogs({modal,popup,btn,field,form,icon,validAddress,mone
     }else return false;
     return true;
   }
-  async function submit(f,d,ctx){
+  async function submit(f: HTMLFormElement,d: M.Fields,ctx: {state:M.State;active:string;vault?:Parameters<typeof exportPrivateSeed>[0];current:()=>string}){
     const {state,active,vault}=ctx;
-    const op=f.dataset.op, epoch=generation;
+    const op=f.dataset.op!, epoch=generation;
     const alive=()=>epoch===generation&&f.isConnected&&modal.open&&!document.hidden;
     if(op==='walletSnapshot'){
       const address=d.address.trim();
@@ -172,16 +176,17 @@ export function walletDialogs({modal,popup,btn,field,form,icon,validAddress,mone
       popup('Available assets','<div class="wo-metrics"><div>Available<b>'+money(report.available)+' OTH</b></div><div>Staked<b>'+money(report.staked)+' OTH</b></div><div>Height<b>#'+report.height+'</b></div></div>'+
         report.tokens.map(([sym,n])=>'<div class="kv">'+esc(sym)+'<b>'+money(n)+'</b></div>').join('')+
         '<p class="hint">Offline wallets can import this unsigned balance snapshot. Check the network and balances independently.</p><textarea readonly spellcheck="false" rows="4" class="wo-address" aria-label="Public balance snapshot">'+esc(text)+'</textarea><div class="wo-grid">'+btn('saveSnapshot','Save JSON','download')+a('/explorer/account/'+address,'Explorer','arrow-up-right')+'</div>');
-      modal.querySelector('[data-do="saveSnapshot"]').onclick=()=>downloadJson('Orethium-balances.json',report);
+      modal.querySelector<HTMLButtonElement>('[data-do="saveSnapshot"]')!.onclick=()=>downloadJson('Orethium-balances.json',report);
       return true;
     }
     if(op==='revealSecret'){
       f.reset();
+      if(!vault)throw Error("The selected backup is unavailable.");
       const key=await exportPrivateSeed(vault,d.password);
       if(alive()&&active===ctx.current()) {
         show('Private signing key',warning('Plaintext key. Keep it offline and never send it to support. This view closes in 60 seconds.')+
           '<textarea class="wo-address" aria-label="Plaintext private key" spellcheck="false" translate="no" readonly rows="6"></textarea>'+close());
-        modal.querySelector('textarea').value=key;
+        modal.querySelector('textarea')!.value=key;
         clearTimeout(timer);
         timer=setTimeout(conceal,60000);
       }

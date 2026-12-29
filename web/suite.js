@@ -24,18 +24,18 @@ const topics=[
 const act=(kind,text,extra='',style='')=>`<button type="button" class="btn ${style}" data-saction="${kind}" ${extra}>${text}</button>`;
 const field=(title,name,attrs='')=>`<label>${title}<input name="${name}" required autocapitalize="off" spellcheck="false" autocomplete="off" ${attrs}></label>`;
 const actionForm=(op,html,button)=>`<form data-suite="${op}">${html}<button class="btn primary">${button} <span aria-hidden="true">↗</span></button></form>`;
-const hint=body=>`<p class="s-help">${body}</p>`;
+const hint=(body)=>`<p class="s-help">${body}</p>`;
 const payAmount=field('Amount in OTH','amount','inputmode="decimal" placeholder="0.000000" maxlength="17"');
 const address=field('Destination address','to','placeholder="OTH…" maxlength="61"');
 const choose=(title,name,values)=>`<label>${title}<select name="${name}">${values.map(x=>`<option>${x}</option>`).join('')}</select></label>`;
-const date=n=>new Date(n).toISOString().slice(0,16).replace('T',' ')+' UTC';
+const date=(n)=>new Date(n).toISOString().slice(0,16).replace('T',' ')+' UTC';
 const fileInput=field('Local file · up to 64 MiB','file','type="file"');
 const grid=(...items)=>`<section class="s-grid">${items.join('')}</section>`;
 const row=(body)=>`<article class="s-item">${body}</article>`;
 const control=(id,op,label)=>act(op,label,'data-id="'+id+'"');
 const txLink=(id,ctx)=>ctx.a('/explorer/tx/'+id,'Receipt','arrow-up-right','textlink');
 const list=(items,empty)=>items.join('')||hint(empty);
-const tipTime=s=>Math.max(s.timestamp,s.serverTime??0,Date.now());
+const tipTime=(s)=>Math.max(s.timestamp,s.serverTime??0,Date.now());
 function dashboard(ctx){
   const {state:s,icon,esc,a}=ctx;
   const data=metrics(s);
@@ -92,7 +92,7 @@ function files(ctx){
 }
 function notes(ctx){
   const {panel,state:s,me,copied,kv}=ctx;
-  const inbox=s.blocks.flatMap(b=>b.txs).filter(t=>t.action.type==='sealedNote'&&[t.from,t.action.to].includes(me)).reverse();
+  const inbox=s.blocks.flatMap(b=>b.txs).filter(t=>t.action.type==='sealedNote'&&(t.from===me||t.action.to===me)).reverse();
   return grid(panel('lock-keyhole','Seal text',
     actionForm('seal',address+'<label>Private text<textarea autocomplete="off" name="note" required maxlength="2048" spellcheck="false"></textarea></label>','Generate a one-time key')+
     '<div id="s-sealed"></div>'+hint('Each note uses a new AES-256-GCM key. Share it separately over a trusted channel. Anyone with the key can read the text. Addresses, timing and length stay public.')),
@@ -140,7 +140,7 @@ export function mountSuite(ctx){
   const root=find(document, '.suite10', HTMLElement);
   clearNotes();
   const current=()=>ctx.currentState?.()??s;
-  const byName=n=>current().names?.[n.trim().toLowerCase()];
+  const byName=(n)=>current().names?.[n.trim().toLowerCase()];
   const pay=find(root, '[data-suite="sendName"]', HTMLFormElement);
   const payName=pay && find(pay,'[name=name]',HTMLInputElement);
   function resolveName(){
@@ -246,7 +246,8 @@ export function mountSuite(ctx){
     if (!(event.target instanceof Element)) return;
     const b=event.target.closest('[data-saction]');
     if(!(b instanceof HTMLButtonElement))return;
-    const {saction:type,id,name}=b.dataset;
+    const {saction:type,id,name=''}=b.dataset;
+    if(!type)return;
     try{
       if(type==='metrics'){
         const lines=['height,timestamp_ms,transactions,votes,block_hash',...metrics(s).map(r=>Object.values(r).join(','))];

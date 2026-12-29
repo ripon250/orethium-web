@@ -14,7 +14,7 @@ export function walletLayout(ctx) {
   for(const s of Object.values(state.streams??{})){
     if(s.to===me && s.claimed<s.amount)pending.set(s.symbol,(pending.get(s.symbol)??0)+(s.amount-s.claimed));
   }
-  const locked=t=>Object.values(t.locks||{}).reduce((n,l)=>n+(l.owner===me?l.amount:0),
+  const locked=(t)=>Object.values(t.locks||{}).reduce((n,l)=>n+(l.owner===me?l.amount:0),
     (pending.get(t.symbol)??0)+(escrow.get(t.symbol)??0));
   const assets=Object.values(state.tokens).filter(t=>credit(t)||locked(t)||t.owner===me||t.feePaid?.[me]);
   const signal=`<span class="wo-signal ${online?'':'wo-stale'}"><i></i>${online?'Block #'+state.height:'Offline'}</span>`;
@@ -104,8 +104,8 @@ export function walletDialogs({modal,popup,btn,field,form,icon,validAddress,mone
   const secretKind='[data-wo-private]';
   const passField=(title='New password')=>field('password',title,'At least 12 characters','password','minlength="12" maxlength="256" autocomplete="new-password"');
   const passwords=()=>passField()+field('repeat','Confirm password','Repeat password','password','maxlength="256" autocomplete="new-password"');
-  const warning=text=>`<p class="wo-warning">${icon('triangle-alert',18)}<span>${text}</span></p>`;
-  const phraseFields=label=>field('phrase',label,'English words in order','password','autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="320"');
+  const warning=(text)=>`<p class="wo-warning">${icon('triangle-alert',18)}<span>${text}</span></p>`;
+  const phraseFields=(label)=>field('phrase',label,'English words in order','password','autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="320"');
   const close=()=>btn('close','Done','check','btn primary');
   function reset(){
     generation++;
@@ -133,7 +133,7 @@ export function walletDialogs({modal,popup,btn,field,form,icon,validAddress,mone
     if(action==='manageKeys'){
       popup('Manage keys',warning('Back up the active signing address. The active key can differ from an account you control.')+
         '<p class="wo-address">'+esc(active)+'</p><div class="wo-grid">'+btn('backup','Encrypted backup','download')+btn('recoverWords','Restore phrase','history')+
-        ([3,4].includes(wallet?.algorithm)?btn('revealSecret','Export private key','key-round')+btn('importSecret','Import private key','lock-keyhole'):'')+'</div>');
+        ([3,4].includes(wallet?.algorithm??0)?btn('revealSecret','Export private key','key-round')+btn('importSecret','Import private key','lock-keyhole'):'')+'</div>');
     }else if(action==='words'){
       show('Recovery words',warning('Create a new wallet. Only proceed in private. Record every word on paper. Never share, photograph or paste your words into a website you do not trust.')+
         '<div class="wo-grid">'+btn('generate12','12 words','key-round')+btn('generate24','24 words','shield-check','btn primary')+'</div><p class="hint">24 words provide more randomness. Your local password protects this device. It is separate from recovery.</p>');
@@ -176,6 +176,7 @@ export function walletDialogs({modal,popup,btn,field,form,icon,validAddress,mone
     }
     if(op==='revealSecret'){
       f.reset();
+      if(!vault)throw Error("The selected backup is unavailable.");
       const key=await exportPrivateSeed(vault,d.password);
       if(alive()&&active===ctx.current()) {
         show('Private signing key',warning('Plaintext key. Keep it offline and never send it to support. This view closes in 60 seconds.')+

@@ -1,12 +1,18 @@
+type Miner = {state:M.State;from:string;wallet:boolean};
+type Run = ReturnType<M.UI<'beginMining'>['beginMining']> & {
+  gpu?:Awaited<ReturnType<typeof import('./gpu.js').openGpu>>;
+  pairId?:string;claims:number;earned:number;last?:string;id?:string;pending?:boolean;
+};
+import type * as M from './models.js';
 import { find, findAll } from './dom.js';
 // One explicit Start per visible session. Only public work reaches a miner.
 
-let cancel;
+let cancel: (()=>void)|null;
 function stopMining() {
   cancel?.();
   cancel = null;
 }
-function jobFor(state, from) {
+function jobFor(state: M.State, from: string) {
   return {
     format: 'OTH-WORK-1',
     ...(state.difficulty?.bits>18?{networkBits:state.difficulty.bits}:{}),
@@ -16,14 +22,14 @@ function jobFor(state, from) {
     epoch: state.economy.epoch,
   };
 }
-async function challenge(job) {
+async function challenge(job: M.Job) {
   const bytes = new TextEncoder().encode(
     ['OTH/MINE/1', job.network, job.from, job.nonce, job.epoch].join('\n'),
   );
   return new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
 }
-const hexOf = (b) => Array.from<number,string>(b, (x) => x.toString(16).padStart(2, '0')).join('');
-async function checkProof(job, solution) {
+const hexOf = (b: Uint8Array) => Array.from<number,string>(b, (x) => x.toString(16).padStart(2, '0')).join('');
+async function checkProof(job: M.Job, solution: number) {
   if (!Number.isSafeInteger(solution) || solution < 0 || solution > 0xffffffff) return false;
   const buf = new Uint8Array(36);
   buf.set(await challenge(job));
@@ -35,15 +41,15 @@ async function checkProof(job, solution) {
 // Keep the UI on the same signed schedule as block processing. The chart
 // reads each era's integer reward from the node rather than approximating a
 // century of releases with floats. Dates are shown in the protocol's UTC.
-const oth = (units) =>
+const oth = (units: number) =>
   (units / 1e6).toLocaleString('en-US', { maximumFractionDigits: 6 });
-const utc = (ms) =>
+const utc = (ms: number) =>
   new Date(ms).toLocaleDateString('en-GB', {
     day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
   });
-const clock = (ms) => new Date(ms).toISOString().slice(11, 19) + ' UTC';
+const clock = (ms: number) => new Date(ms).toISOString().slice(11, 19) + ' UTC';
 
-function schedule(m, icon, provisional) {
+function schedule(m: M.Mining, icon: M.Studio['icon'], provisional: boolean) {
   const bars = m.eras
     .map(({ era, reward }) => {
       const y = 10 + 8 * Math.log2(m.eras[0].reward / reward);
@@ -73,7 +79,7 @@ function schedule(m, icon, provisional) {
         <div class="emission-caption"><strong>Maximum OTH per proof</strong><span>Log₂ scale</span></div>
         <div class="emission-plot">
           <div class="emission-axis" aria-hidden="true">${axis}</div>
-          <svg id="reward-chart" viewBox="0 0 1000 214" preserveAspectRatio="none" role="img" aria-label="Reward allocations halve every two years, from ${oth(m.eras[0].reward)} to ${oth(m.eras.at(-1).reward)} OTH. Select an era with the slider for exact amounts.">
+          <svg id="reward-chart" viewBox="0 0 1000 214" preserveAspectRatio="none" role="img" aria-label="Reward allocations halve every two years, from ${oth(m.eras[0].reward)} to ${oth(m.eras.at(-1)!.reward)} OTH. Select an era with the slider for exact amounts.">
             <defs>
               <linearGradient id="era-violet" x1="0" y1="0" x2="0" y2="1">
                 <stop stop-color="#b09aff"/><stop offset="1" stop-color="#6044ba" stop-opacity=".48"/>
@@ -112,13 +118,13 @@ function schedule(m, icon, provisional) {
   </section>`;
 }
 
-function mountSchedule(m, downloadJson) {
-  const root = document.querySelector('.emissions');
-  const item = (id) => root.querySelector('#' + id);
-  const button = (id) => find(root, '#'+id, HTMLButtonElement);
-  const slider = find(root, '#mining-year', HTMLInputElement);
+function mountSchedule(m: M.Mining, downloadJson: M.Studio['downloadJson']) {
+  const root = document.querySelector('.emissions')!;
+  const item = (id: string) => root.querySelector('#' + id)!;
+  const button = (id: string) => find(root, '#'+id, HTMLButtonElement)!;
+  const slider = find(root, '#mining-year', HTMLInputElement)!;
   const bars = [...root.querySelectorAll('[data-era]')];
-  const selectEra = (n) => {
+  const selectEra = (n: number) => {
     const index = n-1, era = m.eras[index];
     const name = 'Era '+String(n).padStart(2,'0');
     slider.valueAsNumber = n;
@@ -136,11 +142,11 @@ function mountSchedule(m, downloadJson) {
     button('era-next').disabled = index === m.eras.length - 1;
   };
   slider.oninput = () => selectEra(slider.valueAsNumber);
-  const move = n => selectEra(Math.max(1,Math.min(m.eras.length,slider.valueAsNumber+n)));
+  const move = (n: number) => selectEra(Math.max(1,Math.min(m.eras.length,slider.valueAsNumber+n)));
   button('era-previous').onclick = () => move(-1);
   button('era-next').onclick = () => move(1);
   button('era-current').onclick = () => selectEra(m.era);
-  const chart=find(root, '#reward-chart', SVGSVGElement);
+  const chart=find(root, '#reward-chart', SVGSVGElement)!;
   chart.onclick = event => {
     const rect = chart.getBoundingClientRect();
     const index = Math.floor((event.clientX - rect.left) / rect.width * m.eras.length);
@@ -152,14 +158,14 @@ function mountSchedule(m, downloadJson) {
   });
   selectEra(m.era);
 }
-function availability(m) {
+function availability(m: M.Mining) {
   if (m.closed) return 'Mining has ended. Unclaimed OTH stays unissued.';
   if (!m.canMine && !m.nextUnlockAt) return 'All mining rewards have been claimed.';
   return m.canMine
     ? `${oth(m.available)} OTH open to all miners`
-    : `Budget claimed · Next unlock ${clock(m.nextUnlockAt)}`;
+    : `Budget claimed · Next unlock ${clock(m.nextUnlockAt!)}`;
 }
-function poolGuide(state, a, icon, money) {
+function poolGuide(state: M.State, a: M.Studio['a'], icon: M.Studio['icon'], money: M.Studio['money']) {
   // A memo alone cannot establish who operates a pool or whether a split is fair.
   const recent=[];
   for(let i=state.blocks.length-1;i>=0&&recent.length<3;i--){
@@ -187,7 +193,7 @@ function poolGuide(state, a, icon, money) {
       <div class="actions">${recent.join('')}${a('/explorer/transactions','All transactions','arrow-up-right','textlink')}</div></details>
   </section>`;
 }
-function miningTotals(state, from, kv, money) {
+function miningTotals(state: M.State, from: string, kv: M.Studio['kv'], money: M.Studio['money']) {
   const m = state.emission;
   return [
     kv('Wallet balance',from ? money(state.accounts[from]?.balance || 0)+' OTH' : 'Wallet locked'),
@@ -201,7 +207,7 @@ function miningTotals(state, from, kv, money) {
     kv('Mining closes', utc(m.endsAt)),
   ].join('');
 }
-function miningView({ state, from, wallet, a, head, kv, copied, money, icon, panel }) {
+function miningView({ state, from, wallet, a, head, kv, copied, money, icon, panel }: M.UI<'a'|'head'|'kv'|'copied'|'money'|'icon'|'panel'>&Miner) {
   const job = jobFor(state, from),
     e = state.economy, m = state.emission;
   if (m?.halvingSlots!==105192) return head('Earlier local network', 'Mining unavailable',
@@ -221,7 +227,7 @@ function miningView({ state, from, wallet, a, head, kv, copied, money, icon, pan
   const gate = eligible
     ? `<div class="jobaddress">${kv('Reward address', copied(from, 10))}${kv('Next nonce', '<span id="mine-nonce">'+job.nonce+'</span>')}</div>`
     : `<div class="notice">${icon('lock', 17)}<span>Receive rewards in a test wallet. You can start with zero OTH.</span>${a('/wallet', 'Open wallet', 'arrow-up-right', 'textlink')}</div>`;
-  const total = miningTotals(state, eligible && from, kv, money);
+  const total = miningTotals(state, eligible ? from : '', kv, money);
   return (
     head(
       'Proof of work · Local devnet',
@@ -250,21 +256,21 @@ function miningView({ state, from, wallet, a, head, kv, copied, money, icon, pan
    ${panel('shield-check', 'Work and finality', `<p class="hint">A proof belongs to one network, wallet, nonce and epoch. A connected miner automatically requests fresh work as the nonce, difficulty or epoch changes.</p><p class="hint">At least three validators must sign the block. One mining reward is allowed per block. The payout can fall if another miner claims first. Staking uses a separate reserve from the premine.</p><p class="hint">Your spending wallet still locks after ten minutes. A separate signer can only sign mining claims until Stop, manual lock, leaving or hiding this page. Mining uses power. Stop if your device gets warm.</p><div class="actions">${a('/developers/mining', 'Mining guide', 'book-open', 'btn compact')}${a('/staking', 'Staking', 'arrow-up-right', 'textlink')}</div>`)}</div>`
   );
 }
-function mountMining({state,from,wallet,beginMining,review,qr,rpc,downloadJson,fail,icon,a,kv,money}){
-  const box=find(document, '.minewrap', HTMLElement);
+function mountMining({state,from,wallet,beginMining,review,qr,rpc,downloadJson,fail,icon,a,kv,money}: M.UI<'beginMining'|'review'|'qr'|'rpc'|'downloadJson'|'fail'|'icon'|'a'|'kv'|'money'>&Miner){
+  const box=find(document, '.minewrap', HTMLElement)!;
   if(!box)return;
   mountSchedule(state.emission,downloadJson);
-  const $=id=>find(box,'#'+id,HTMLElement);
-  const button=id=>find(box,'#'+id,HTMLButtonElement);
-  const solutionInput=find(box,'#solution',HTMLInputElement);
-  const progressBar=find(box,'#rigbar',HTMLProgressElement);
+  const $=(id: string)=>find(box,'#'+id,HTMLElement)!;
+  const button=(id: string)=>find(box,'#'+id,HTMLButtonElement)!;
+  const solutionInput=find(box,'#solution',HTMLInputElement)!;
+  const progressBar=find(box,'#rigbar',HTMLProgressElement)!;
   const choices=findAll(box,'[data-miner]',HTMLButtonElement);
-  const title=text=>{$('rig-label').textContent=text};
-  const info=text=>{$('minehint').textContent=text};
-  const speed=text=>{$('rig-speed').textContent=text};
-  const same=(x,y)=>x&&y&&x.network===y.network&&x.from===y.from&&x.nonce===y.nonce&&
+  const title=(text: string)=>{$('rig-label').textContent=text};
+  const info=(text: string)=>{$('minehint').textContent=text};
+  const speed=(text: string)=>{$('rig-speed').textContent=text};
+  const same=(x: M.Job,y: M.Job)=>x&&y&&x.network===y.network&&x.from===y.from&&x.nonce===y.nonce&&
     x.epoch===y.epoch&&(x.networkBits??18)===(y.networkBits??18);
-  let job=jobFor(state,from), mode='cpu', disposed=false, session=null, quoteTimer, interrupt, qrSeq=0;
+  let job=jobFor(state,from), mode='cpu', disposed=false, session: Run|null=null, quoteTimer: ReturnType<typeof setTimeout>, interrupt: (()=>void)|null, qrSeq=0;
   function controls(){
     const active=!!session, m=state.emission;
     box.dataset.active=String(active);
@@ -273,14 +279,14 @@ function mountMining({state,from,wallet,beginMining,review,qr,rpc,downloadJson,f
     button('mineclaim').disabled=active||!m.canMine;
     choices.forEach(el=>{ el.disabled=active; });
   }
-  function updateQuote(m){
+  function updateQuote(m: M.Mining){
     if(disposed)return;
     state.emission=m;
     $('mine-quote').textContent=oth(m.nominalReward)+' OTH';
     $('mine-open').textContent=availability(m);
     $('mine-era').textContent='Era '+m.era+' / '+m.eras.length;
     const totals=document.getElementById('mine-totals');
-    if(totals)totals.innerHTML=miningTotals(state,wallet&&from,kv,money);
+    if(totals)totals.innerHTML=miningTotals(state,wallet?from:'',kv,money);
     controls();
     clearTimeout(quoteTimer);
     if(!m.closed && m.remaining){
@@ -301,16 +307,16 @@ function mountMining({state,from,wallet,beginMining,review,qr,rpc,downloadJson,f
     }
   }
   updateQuote(state.emission);
-  function stats(run){
+  function stats(run: Run){
     $('mine-session').hidden=false;
     $('mine-count').textContent=run.claims.toLocaleString('en-US');
     $('mine-earned').textContent=oth(run.earned)+' OTH';
     $('mine-last').innerHTML=run.id?a('/explorer/tx/'+run.id,run.pending?'Check claim':'Receipt','arrow-up-right','textlink'):'';
   }
-  function live(run){
+  function live(run: Run){
     return session===run&&!disposed&&!document.hidden&&!run.signal.aborted;
   }
-  function closePair(id){
+  function closePair(id?: string){
     if(id)rpc('mining/session',{op:'close',id},AbortSignal.timeout(4000)).catch(()=>{});
   }
   function stop(reason='Stopped',message?:string){
@@ -341,12 +347,12 @@ function mountMining({state,from,wallet,beginMining,review,qr,rpc,downloadJson,f
     document.removeEventListener('visibilitychange',onHide);
     window.removeEventListener('pagehide',onLeave);
   };
-  async function showPhone(data){
+  async function showPhone(data: M.Job | {format:string;network:string;from:string;port:number;token:string}){
     const seq=++qrSeq, paired=data.format==='OTH-PAIR-1', raw=JSON.stringify(data);
     const box=$('phonejob');
     document.getElementById('toast')?.classList.remove('show');
     $('minesolution').hidden=paired||!wallet;
-    box.innerHTML=`<div class="phonegrid">${wallet?'<img id="workqr" alt="Mining request QR">':''}<div>
+    box!.innerHTML=`<div class="phonegrid">${wallet?'<img id="workqr" alt="Mining request QR">':''}<div>
       <a class="btn compact" download href="/api/miner-download">Save device miner ${icon('download',14)}</a>
       ${wallet?'<button class="btn compact" id="savework">Save '+(paired?'pairing':'job')+' file</button><button class="btn compact" id="copywork">Copy '+(paired?'pairing':'job')+'</button>':''}
       </div></div><p class="hint">${paired?'Private pairing · Import this code on the miner and press Start there. Stop here to revoke access.':'Offline fallback · This public code is for a single job. Return the proof below for manual review.'}</p>`;
@@ -359,10 +365,10 @@ function mountMining({state,from,wallet,beginMining,review,qr,rpc,downloadJson,f
       }catch{info('Clipboard unavailable. Use the job file instead.')}
     };
     const image=await qr(raw);
-    const imageTarget=find(box,'#workqr',HTMLImageElement);
+    const imageTarget=find(box!,'#workqr',HTMLImageElement);
     if(!disposed && mode==='phone' && seq===qrSeq && imageTarget)imageTarget.src=image;
   }
-  async function choose(next){
+  async function choose(next: string){
     if(session||disposed)return;
     mode=next;
     choices.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.miner===mode)));
@@ -379,12 +385,12 @@ function mountMining({state,from,wallet,beginMining,review,qr,rpc,downloadJson,f
       'Start authorizes automatic claims to this wallet only. Stop or hide this page to end mining.');
     if(phone)await showPhone(job);
   }
-  const progress=(n,start)=>{
+  const progress=(n: number,start: number)=>{
     const elapsed=Math.max(0.001,(performance.now()-start)/1000);
     speed(n.toLocaleString('en-US')+' checked · '+Math.round(n/elapsed).toLocaleString('en-US')+' H/S');
     progressBar.value=Math.min(100,n/2097152*100);
   };
-  function delay(ms){
+  function delay(ms: number){
     return new Promise<void>(resolve=>{
       const timer=setTimeout(done,ms);
       function done(){
@@ -395,10 +401,10 @@ function mountMining({state,from,wallet,beginMining,review,qr,rpc,downloadJson,f
       interrupt=done;
     });
   }
-  function cpu(run,seed,start,bits,began){
-    return new Promise((resolve,reject)=>{
+  function cpu(run: Run,seed: string,start: number,bits: number,began: number){
+    return new Promise<number|null>((resolve,reject)=>{
       const w=new Worker('/pow-worker.js');
-      const finish=(solution:number,error?:Error)=>{
+      const finish=(solution:number|null,error?:Error)=>{
         if(interrupt!==end)return;
         interrupt=null;
         w.terminate();
@@ -419,7 +425,7 @@ function mountMining({state,from,wallet,beginMining,review,qr,rpc,downloadJson,f
       w.postMessage({hex:seed,start,bits});
     });
   }
-  async function search(run,work){
+  async function search(run: Run,work: M.Job){
     const seed=hexOf(await challenge(work));
     const start=crypto.getRandomValues(new Uint32Array(1))[0];
     const bits=work.networkBits??18, began=performance.now();
@@ -443,15 +449,15 @@ function mountMining({state,from,wallet,beginMining,review,qr,rpc,downloadJson,f
     }
     return null;
   }
-  function waiting(m){
+  function waiting(m: M.Mining){
     title('Waiting');
-    const seconds=Math.max(0,Math.ceil((m.nextUnlockAt-Date.now())/1000));
+    const seconds=Math.max(0,Math.ceil(((m.nextUnlockAt??m.endsAt)-Date.now())/1000));
     const clockText=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
     speed('Next reward slot · '+clockText);
     progressBar.value=Math.max(0,100*(1-seconds/(m.slotMs/1000)));
     info('Auto-credit on · No open reward right now. Hashing resumes automatically when a reward is available.');
   }
-  async function runSession(run){
+  async function runSession(run: Run){
     if(mode==='phone'){
       const pair=await rpc('mining/session',{op:'open',from},AbortSignal.timeout(10000));
       if(!live(run)){closePair(pair.id);return}
@@ -507,13 +513,13 @@ function mountMining({state,from,wallet,beginMining,review,qr,rpc,downloadJson,f
       await delay(250);
     }
   }
-  choices.forEach(b=>{ b.onclick=()=>choose(b.dataset.miner).catch(fail); });
+  choices.forEach(b=>{ b.onclick=()=>choose(b.dataset.miner!).catch(fail); });
   button('minestop').onclick=()=>stop();
   button('minestart').onclick=async()=>{
     if(session||!wallet||!from||disposed||document.hidden||state.emission.closed||!state.emission.remaining)return;
     let run;
     try{
-      run=beginMining(from);
+      run=beginMining(from) as Run;
       session=run;
       run.claims=run.earned=0;
       stats(run);
@@ -523,7 +529,7 @@ function mountMining({state,from,wallet,beginMining,review,qr,rpc,downloadJson,f
       await runSession(run);
     }catch(e){
       if(!run)return fail(e);
-      if(session===run)stop(e.claimId?'Check claim':'Stopped',e.message);
+      if(session===run)stop(e instanceof Error && 'claimId' in e && e.claimId?'Check claim':'Stopped',(e instanceof Error ? e.message : String(e)));
     }
   };
   button('mineclaim').onclick = async () => {
@@ -545,7 +551,7 @@ function mountMining({state,from,wallet,beginMining,review,qr,rpc,downloadJson,f
       fail(e);
     }
   };
-  return function updateMining(nextState,nextFrom,nextWallet){
+  return function updateMining(nextState: M.State,nextFrom: string,nextWallet: boolean){
     if(disposed||!box.isConnected||!wallet||!nextWallet||nextFrom!==from||
        nextState.network!==job.network||!nextState.emission)return false;
     const next=jobFor(nextState,nextFrom);
@@ -559,17 +565,17 @@ function mountMining({state,from,wallet,beginMining,review,qr,rpc,downloadJson,f
       if(mode==='phone'&&!session)showPhone(job).catch(fail);
     }
     updateQuote(state.emission);
-    $('mine-nonce').textContent=job.nonce;
+    $('mine-nonce').textContent=String(job.nonce);
     $('mine-epoch').textContent='Epoch '+job.epoch;
     $('mine-bits').textContent=(job.networkBits??18)+' bits';
     const {epochLength}=state.economy;
     $('mine-blocks').textContent=(epochLength-state.height%epochLength)+' blocks';
-    const guide=document.querySelector('.pool-brief');
-    const expanded=guide.querySelector('details').open;
+    const guide=document.querySelector('.pool-brief')!;
+    const expanded=guide.querySelector('details')!.open;
     guide.outerHTML=poolGuide(state,a,icon,money);
-    find(document, '.pool-brief details', HTMLDetailsElement).open=expanded;
+    find(document, '.pool-brief details', HTMLDetailsElement)!.open=expanded;
     if(updateSchedule){
-      document.querySelector('.emissions').outerHTML=schedule(state.emission,icon,false);
+      document.querySelector('.emissions')!.outerHTML=schedule(state.emission,icon,false);
       mountSchedule(state.emission,downloadJson);
     }
     return true;

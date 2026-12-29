@@ -1,6 +1,7 @@
+import type * as M from './models.js';
 import { find } from './dom.js';
-export function agilityPage({ head, state, panel, icon, a, kv, copied }) {
-  const local = state.blocks.at(-1);
+export function agilityPage({ head, state, panel, icon, a, kv, copied }: M.UI<'head'|'panel'|'icon'|'a'|'kv'|'copied'>&{state:M.State}) {
+  const local = state.blocks.at(-1)!;
   return head('Local security · Operator rehearsal', 'Crypto agility',
     'Rotate two independent signing keys and verify a checkpoint. Your wallet and validator keys stay untouched.') +
     `<div class="agility">
@@ -48,7 +49,7 @@ export function agilityPage({ head, state, panel, icon, a, kv, copied }) {
     </div>`;
 }
 
-function run(data):Promise<{pin:object;receipt:object;result:{previous:string;current:string}}> {
+function run(data: object):Promise<{pin:object;receipt:object;result:{previous:string;current:string;[key:string]:unknown}}> {
   return new Promise((resolve,reject)=>{
     const worker = new Worker('/agility-worker.js',{type:'module'});
     const stop = () => { clearTimeout(timer); worker.terminate(); };
@@ -62,27 +63,27 @@ function run(data):Promise<{pin:object;receipt:object;result:{previous:string;cu
     worker.postMessage(data);
   });
 }
-export function mountAgility({state,downloadJson,rpc}) {
-  const view=document.querySelector('.agility');
+export function mountAgility({state,downloadJson,rpc}: M.UI<"downloadJson"|"rpc">&{state:M.State}) {
+  const view=document.querySelector('.agility')!;
   if (!view) return;
-  const el=id=>find(view,'#ag-'+id,HTMLElement);
-  const inputFor=id=>find(view,'#ag-'+id,HTMLInputElement);
-  const issue=find(view,'#ag-issue',HTMLButtonElement), verify=find(view,'#ag-verify',HTMLButtonElement);
+  const el=(id: string)=>find(view,'#ag-'+id,HTMLElement)!;
+  const inputFor=(id: string)=>find(view,'#ag-'+id,HTMLInputElement)!;
+  const issue=find(view,'#ag-issue',HTMLButtonElement)!, verify=find(view,'#ag-verify',HTMLButtonElement)!;
   const controls=[issue,verify,...['pin','proof','expected'].map(inputFor)];
-  const anchor={network:state.network,genesis:state.blocks[0].hash,height:state.height,tip:state.blocks.at(-1).hash};
-  const announce=(label,detail,mode)=>{
-    find(view, '.ag-result', HTMLElement).dataset.state=mode;
+  const anchor={network:state.network,genesis:state.blocks[0].hash,height:state.height,tip:state.blocks.at(-1)!.hash};
+  const announce=(label: string,detail: string,mode: string)=>{
+    find(view, '.ag-result', HTMLElement)!.dataset.state=mode;
     el('status').textContent=label;
     el('desc').textContent=detail;
   };
-  const file=async id=>{
-    const input=inputFor(id).files[0];
+  const file=async (id: string)=>{
+    const input=inputFor(id).files![0];
     if (!input || !input.size || input.size>65536) throw Error('Select both JSON files, each up to 64 KiB.');
     return input.text();
   };
-  async function execute(action) {
+  async function execute(action: string) {
     if (issue.disabled) return;
-    for(const control of controls) control.disabled=true;
+    for(const control of controls) control!.disabled=true;
     el('checked').hidden=true;
     if (action==='issue') el('public').hidden=true;
     announce(action==='issue'?'Rotating both signer pairs':'Checking both signature families',
@@ -113,9 +114,9 @@ export function mountAgility({state,downloadJson,rpc}) {
       announce(action==='issue'?'Rotation verified':'Saved checkpoint verified',
         '4 of 4 signatures passed · 2 retiring approvals · 2 new attestations · Block #'+anchor.height,'pass');
     } catch (error) {
-      announce('Verification stopped',error.message,'error');
+      announce('Verification stopped',(error instanceof Error ? error.message : String(error)),'error');
     } finally {
-      for(const control of controls) control.disabled=false;
+      for(const control of controls) control!.disabled=false;
     }
   }
   issue.onclick=()=>execute('issue');

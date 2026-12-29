@@ -3,9 +3,9 @@ import {createWallet,unlock,sign,validAddress,verifyTip} from './crypto.js';
 import {parsePayouts} from './payments.js';
 import {icon} from './icons.js';
 
-const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safe=(v)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const check=(ok,reason)=>{if(!ok)throw Error(reason)};
-const format=n=>(n/1e6).toFixed(6)+' OTH';
+const format=(n)=>(n/1e6).toFixed(6)+' OTH';
 const pretty=err=>err instanceof Error?err.message:'Could not complete the request.';
 const paths=['/network','/wallet','/explorer','/payments/batch','/faucet'];
 const names=['Network','Wallet','Explorer','Batch payments','Faucet'];
@@ -16,7 +16,7 @@ const title=(glyph,name,aside='')=>'<div class="rowtitle"><h2>'+icon(glyph,19)+n
 const item=(name,value)=>'<div class="kv"><span>'+name+'</span><b>'+value+'</b></div>';
 const card=(glyph,name,body,aside='')=>'<section class="panel ct-card">'+title(glyph,name,aside)+body+'</section>';
 const pinView='<details class="ct-pin"><summary>Network identity</summary><small>Genesis pin</small><code id="pin"></code><small>Network ID</small><code id="network-id"></code></details>';
-const short=x=>safe(x.slice(0,12)+'…'+x.slice(-7));
+const short=(x)=>safe(x.slice(0,12)+'…'+x.slice(-7));
 const test=(page)=>page+'?net=testnet';
 const inspectLink=(id,caption)=>link('/explorer?net=testnet&q='+encodeURIComponent(id),caption);
 export function isPilot(){
@@ -125,8 +125,8 @@ export function leavePilot(staying=false){
 }
 window.addEventListener('pagehide',()=>leavePilot());
 export function mountPilot({root,rpc,nav,standalone=false,devnet=false,mesh=undefined}){
-  const el=id=>/** @type {HTMLElement} */(root.querySelector('#'+id));
-  const input=id=>/** @type {HTMLInputElement} */(el(id));
+  const el=(id)=>/** @type {HTMLElement} */(root.querySelector('#'+id));
+  const input=(id)=>/** @type {HTMLInputElement} */(el(id));
   const text=(id,value)=>{const target=el(id);if(target)target.textContent=String(value)};
   let closed=false,checking=false,last='',staged,meta,anchor,poll,disposable=false;
   const source=devnet||standalone?'':'testnet/';
@@ -136,7 +136,7 @@ export function mountPilot({root,rpc,nav,standalone=false,devnet=false,mesh=unde
     check(!closed,'Page changed.');
     return result;
   };
-  const showError=err=>text('feedback',pretty(err));
+  const showError=(err)=>text('feedback',pretty(err));
   const visible=(id,show)=>{if(el(id))el(id).hidden=!show};
   function updateKey(){
     if(!el('identity'))return;
@@ -493,7 +493,7 @@ export function mountPilot({root,rpc,nav,standalone=false,devnet=false,mesh=unde
     const stages=[
       [[outage.founder],'Founder stopped',report.application.independentTransfers+' independently signed payments shared '+report.application.transferBlocks+' block. A pool reward and 64-recipient payout also settled.'],
       [[outage.founder,outage.second],'Five votes available','The elected proposer stopped. The five remaining validators signed a new block.'],
-      [Array.from({length:n},(_,i)=>i+1).filter(id=>!report.votes.find(v=>v.signers.length===5).signers.slice(0,4).includes(id)),'Quorum lost','Four validators could not finalize a payment. The verified tip stayed unchanged. The diagram illustrates the threshold.'],
+      [Array.from({length:n},(_,i)=>i+1).filter(id=>!report.votes.find((v)=>v.signers.length===5).signers.slice(0,4).includes(id)),'Quorum lost','Four validators could not finalize a payment. The verified tip stayed unchanged. The diagram illustrates the threshold.'],
       [[], 'All peers restored','All '+report.verification.matchingTips+' validator tips matched after recovery. This test ran separate processes on one computer.']
     ];
     let index=0;

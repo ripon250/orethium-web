@@ -8,26 +8,26 @@ import { icon } from './icons.js';
 import { validAddress } from './crypto.js';
 
 const paths={overview:'Overview',tokens:'Created tokens',popular:'Popular',blocks:'Blocks',transactions:'Transactions',accounts:'Accounts',watchlist:'Watchlist'};
-const keyFor = state => 'oth.explorer.stars.'+state.network;
+const keyFor = (state) => 'oth.explorer.stars.'+state.network;
 function readStars(state) {
   try{
     const saved=JSON.parse(localStorage.getItem(keyFor(state))||'[]');
-    return new Set(saved.filter(v=>typeof v==='string'&&Object.hasOwn(state.tokens,v)));
+    return new Set(saved.filter((v)=>typeof v==='string'&&Object.hasOwn(state.tokens,v)));
   }catch{return new Set()}
 }
 function star(symbol,stars){
   const active=stars.has(symbol),text=(active?'Remove ':'Watch ')+symbol+(active?' from watchlist':'');
   return `<button class="ex-star" type="button" data-ex-watch="${symbol}" aria-label="${text}" title="${text}" aria-pressed="${active}"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="m12 2 3.1 6.5L22 9.6l-5 5 1.2 7L12 18.2l-6.2 3.4L7 14.6l-5-5 6.9-1.1Z" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7"/></svg></button>`;
 }
-const shortDate = ts => ts ? new Date(ts).toLocaleString('en-GB',{month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}) : 'Genesis';
-const iso = ts => ts ? new Date(ts).toISOString() : '';
-const pct = value => value>0&&value<.0001?'&lt;0.0001%':Number(value.toFixed(4))+'%';
-const rate = x => x===null?'—':x.toLocaleString('en-US',{maximumSignificantDigits:7});
+const shortDate = (ts) => ts ? new Date(ts).toLocaleString('en-GB',{month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}) : 'Genesis';
+const iso = (ts) => ts ? new Date(ts).toISOString() : '';
+const pct = (value) => value>0&&value<.0001?'&lt;0.0001%':Number(value.toFixed(4))+'%';
+const rate = (x) => x===null?'—':x.toLocaleString('en-US',{maximumSignificantDigits:7});
 const route = (type,id='')=>'/explorer'+(type==='overview'?'':'/'+type)+(id?'/'+encodeURIComponent(id):'');
-const oth=n=>atomic(n)+' OTH';
+const oth=(n)=>atomic(n)+' OTH';
 const compare=(a,b)=>a<b?-1:a>b?1:0;
-const currentPage = query => Math.max(1,parseInt(query.get('page'),10)||1);
-const pageSize=query=>[10,25,50,100].includes(Number(query.get('size')))?Number(query.get('size')):10;
+const currentPage = (query) => Math.max(1,parseInt(query.get('page')??'',10)||1);
+const pageSize=(query)=>[10,25,50,100].includes(Number(query.get('size')))?Number(query.get('size')):10;
 function href(params,changes){
   const q=new URLSearchParams(params);
   for(const [key,value] of Object.entries(changes)){
@@ -68,14 +68,14 @@ function renderExplorer(ctx) {
   const popular=rows.filter(r=>r.popularityRank).sort((a,b)=>a.popularityRank-b.popularityRank);
   const ledger=blocks.at(-1);
   const link=(url,text,cls='ex-link')=>`<a class="${cls}" href="${esc(url)}">${text}</a>`;
-  const acct=address=>link(route('account',address),cut(address,7),'ex-link address');
-  const txLink=txid=>link(route('tx',txid),cut(txid,8));
-  const height=n=>link(route('block',String(n)),'#'+num(n));
+  const acct=(address)=>link(route('account',address),cut(address,7),'ex-link address');
+  const txLink=(txid)=>link(route('tx',txid),cut(txid,8));
+  const height=(n)=>link(route('block',String(n)),'#'+num(n));
   const more=(dest,name='View all')=>link(dest,name+icon('arrow-up-right',14),'ex-link ex-go');
   const wrapper=(title,content,extra='',symbol='activity',cls='')=>`<section class="ex-card ${cls}"><div class="ex-title"><h2>${icon(symbol,19)}${title}</h2>${extra}</div>${content}</section>`;
   const notice=(title,body='')=>`<div class="ex-empty">${icon('scan-search',27)}<b>${title}</b>${body}</div>`;
   const tile=(name,value,sub='',ico='')=>`<div class="ex-stat"><small>${ico?icon(ico,15):''}${name}</small><b>${value}</b>${sub?`<span>${sub}</span>`:''}</div>`;
-  const tokenLabel=r=>link(route('token',r.symbol),`${tokenLogo(state.tokens[r.symbol],true)}<span><b>${esc(r.symbol)}</b><small>${esc(r.name)}</small></span>`,'ex-asset');
+  const tokenLabel=(r)=>link(route('token',r.symbol),`${tokenLogo(state.tokens[r.symbol],true)}<span><b>${esc(r.symbol)}</b><small>${esc(r.name)}</small></span>`,'ex-asset');
   const recent=pruned?blocks.slice(1):blocks;
   const chartRows=recent.slice(-36);
   const nav=`<nav class="ex-nav" aria-label="Explorer sections">${Object.entries(paths).map(([path,name])=>`<a href="${route(path)}"${path===active?' aria-current="page"':''}>${name}${path==='watchlist'?` <span data-ex-star-count>${stars.size}</span>`:''}</a>`).join('')}</nav>`;
@@ -85,7 +85,7 @@ function renderExplorer(ctx) {
   const top=`<div class="ex-header"><div><span class="ex-marker">${icon('scan',17)}Orethium · ${scope}</span><h1>Explorer</h1></div>${search}</div>${nav}${windowNotice}`;
   const noRecord=()=>notice('Record not found',more('/explorer','Back to explorer'));
   const query=(params.get('q')||'').slice(0,96).trim();
-  const filter=items=>items.filter(item=>item!=null).join(' ').toLowerCase().includes(query.toLowerCase());
+  const filter=(items)=>items.filter(item=>item!=null).join(' ').toLowerCase().includes(query.toLowerCase());
   const tabbar=(tabs,current)=>`<nav class="ex-nav ex-sub" aria-label="Detail sections">${tabs.map(([key,title])=>`<a href="${esc(href(params,{tab:key,q:'',page:1,kind:'',sort:''}))}"${key===current?' aria-current="page"':''}>${title}</a>`).join('')}</nav>`;
   const choice=(name,label,options,value)=>`<label class="ex-choice"><span>${label}</span><select name="${name}" aria-label="${label}">${options.map(([id,title])=>`<option value="${esc(id)}"${String(value)===String(id)?' selected':''}>${esc(title)}</option>`).join('')}</select></label>`;
   const table=(labels,data)=>`<table class="ex-table"><thead><tr>${labels.map(x=>`<th scope="col">${esc(x)}</th>`).join('')}</tr></thead><tbody>${data.map(row=>`<tr>${row.map((cell,i)=>`<td data-label="${esc(labels[i])}">${cell}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
@@ -132,7 +132,7 @@ function renderExplorer(ctx) {
   function rankings() {
     const ranked=type==='popular',watch=type==='watchlist';
     if(pruned&&ranked)return historyNotice();
-    const sort=params.get('sort'),kind=params.get('kind');
+    const sort=params.get('sort')??'',kind=params.get('kind')??'';
     const items=(ranked?popular:rows).filter(r=>(!watch||stars.has(r.symbol))&&
       (kind==='pool'?r.liquidityOth>0:kind==='new'?!r.liquidityOth:true)&&filter([r.name,r.symbol,r.owner]));
     if(pruned)return listing({name:paths[type],items,ico:'layers-3',placeholder:'Symbol, name or issuer',
@@ -140,7 +140,7 @@ function renderExplorer(ctx) {
       cells:r=>[tokenLabel(r),num(r.holders),rate(r.priceOth),atomic(r.liquidityOth),money(r.supply),star(r.symbol,stars)],
       columns:['symbol','name','issuer','holders','price_oth','liquidity_micro_oth','supply_atomic'],
       exportRow:r=>[r.symbol,r.name,r.owner,r.holders,r.priceOth,r.liquidityOth,r.supply]});
-    if(['liquidityOth','holders','swaps','traders','transfers'].includes(sort))items.sort((a,b)=>b[sort]-a[sort]);
+    if(sort==='liquidityOth'||sort==='holders'||sort==='swaps'||sort==='traders'||sort==='transfers')items.sort((a,b)=>b[sort]-a[sort]);
     if(sort==='volumeOth')items.sort((a,b)=>compare(BigInt(b.volumeOth),BigInt(a.volumeOth)));
     const sortMenu=choice('sort','Sort',[['',ranked?'Popularity':'Newest'],['holders','Holders'],['traders','Traders'],['swaps','Swaps'],['volumeOth','Volume'],['liquidityOth','Liquidity'],['transfers','Transfers']],sort);
     const kindMenu=choice('kind','Market',[['','All'],['pool','With pool'],['new','No pool']],kind);
@@ -160,7 +160,7 @@ function renderExplorer(ctx) {
     const symbol=r.symbol,asset=state.tokens[symbol],pool=state.pools[symbol],holders=tokenHolders(state,symbol);
     const events=pruned?[]:tokenActivity(state,symbol),swaps=events.filter(e=>e.type==='swap'||e.type==='fillOrder');
     const history=events.filter(e=>['swap','createPool','addLiquidity','removeLiquidity'].includes(e.type)).slice(0,90).reverse();
-    const samples=history.map(e=>e.priceOth);
+    const samples=history.map(e=>e.priceOth).filter(v=>v!==null);
     const summary=wrapper('Token profile',profileView(asset)+
       kv('Issuer',acct(r.owner))+kv('Creation',r.createdTx?txLink(r.createdTx):'—')+
       kv('Supply',money(r.supply)+' '+symbol)+kv('Locked',money(r.locked))+kv('Burned',money(r.burned))+
@@ -190,7 +190,7 @@ function renderExplorer(ctx) {
     }else{
       const items=(tab==='swaps'?swaps:tab==='transfers'?events.filter(e=>['sendToken','transferFromToken'].includes(e.type)):events)
         .filter(e=>filter([e.from,e.to,e.signer,e.id,e.side,e.type,e.height]));
-      const endpoints=e=>{
+      const endpoints=(e)=>{
         if(e.type==='swap')return e.side==='buy'?['Pool',e.from]:[e.from,'Pool'];
         if(e.type==='createPool'||e.type==='addLiquidity')return [e.from,'Pool'];
         if(e.type==='removeLiquidity')return ['Pool',e.from];
@@ -198,11 +198,11 @@ function renderExplorer(ctx) {
         if(e.type==='cancelOrder')return ['Escrow',e.to];
         return [e.from,e.to];
       };
-      const wallet=v=>v?.startsWith('OTH')?v:'';
-      const participant=v=>wallet(v)?acct(v):v==='Pool'||v==='Escrow'?v:'—';
+      const wallet=(v)=>v?.startsWith('OTH')?v:'';
+      const participant=(v)=>wallet(v)?acct(v):v==='Pool'||v==='Escrow'?v:'—';
       ledgerRows=listing({name:symbol+' '+tab,items,placeholder:'Wallet, action or TX ID',
         fields:['Transaction','Action','Block','From','To',symbol,'Gross OTH','Fee · OTH'],
-        cells:e=>[txLink(e.id)+`<small>${esc(shortDate(e.timestamp))}</small>`,pretty(e.type==='swap'?e.side:e.type),height(e.height),
+        cells:e=>[txLink(e.id)+`<small>${esc(shortDate(e.timestamp))}</small>`,pretty(e.type==='swap'&&e.side?e.side:e.type),height(e.height),
           ...endpoints(e).map(participant),
           e.amount===null?'—':money(e.amount),e.oth===null?'—':money(e.oth),e.creatorFee===null?'—':money(e.creatorFee)],
         columns:['id','time_utc','block','type','side','signer','source_wallet','destination_wallet','token_atomic','gross_micro_oth','creator_fee_micro_oth','post_price_oth'],
@@ -212,7 +212,7 @@ function renderExplorer(ctx) {
     return `<div class="ex-duo">${summary}${wrapper('Market',curve,r.createdHeight===null?'':height(r.createdHeight),'chart-candlestick')}</div>`+metrics+tabbar(tabs,tab)+ledgerRows;
   }
   function blockList(){
-    const kind=params.get('kind');
+    const kind=params.get('kind')??'';
     const items=blocks.filter(b=>filter([b.height,b.hash,b.stateRoot])&&
       (kind==='filled'?b.txs.length:kind==='empty'?!b.txs.length:true)).reverse();
     return listing({name:'Blocks',items,ico:'box',placeholder:'Block, hash or state root',
@@ -223,9 +223,9 @@ function renderExplorer(ctx) {
       exportRow:b=>[b.height,iso(b.timestamp),b.txs.length,b.votes.length,b.hash,b.prevHash,b.stateRoot]});
   }
   function accountList(){
-    const order=params.get('sort');
+    const order=params.get('sort')??'';
     const rows=Object.entries(state.accounts).filter(([address])=>filter([address,address===state.treasury?'treasury':'']));
-    const field=['staked','nonce','mined'].includes(order)?order:'balance';
+    const field=order==='staked'||order==='nonce'||order==='mined'?order:'balance';
     rows.sort(([,a],[,b])=>(b[field]||0)-(a[field]||0));
     return listing({name:'Accounts',items:rows,ico:'wallet',placeholder:'Wallet address',
       options:choice('sort','Sort',[['balance','Balance'],['staked','Bonded'],['mined','Mined'],['nonce','Nonce']],field),
@@ -233,8 +233,8 @@ function renderExplorer(ctx) {
       cells:([addr,x])=>[acct(addr)+(addr===state.treasury?'<small>Test treasury</small>':''),money(x.balance),money(x.staked),money(x.mined),num(x.nonce)],
       columns:['address','balance_micro_oth','bonded_micro_oth','mined_micro_oth','nonce'],exportRow:([addr,x])=>[addr,x.balance,x.staked,x.mined||0,x.nonce]});
   }
-  const grantFor=t=>t.action.type==='spend'?state.grants?.[t.action.id]:undefined;
-  const destination=t=>t.action.to||t.action.recipient||grantFor(t)?.to;
+  const grantFor=(t)=>t.action.type==='spend'?state.grants?.[t.action.id]:undefined;
+  const destination=(t)=>t.action.to||t.action.recipient||grantFor(t)?.to;
   const credit=(t,addr)=>t.paymentStatus==='staged'?undefined:
     addr&&grantFor(t)?.to===addr?t.action.amount:payoutCredit(t.action,addr);
   function valueFor(t,addr){
@@ -271,7 +271,7 @@ function renderExplorer(ctx) {
     const next=b.height<state.height&&(!pruned||b.height)?more(route('block',String(b.height+1)),'Next'):'';
     const meta=kv('Finalized',b.height?esc(iso(b.timestamp)):'Genesis')+
       kv('Block hash',copied(b.hash,0))+kv('Previous hash',copied(b.prevHash,0))+kv('State root',copied(b.stateRoot,0))+
-      kv('Signed by',b.votes.map(n=>'V0'+Number(n.id??n)).join(' · ')||'Genesis')+
+      kv('Signed by',b.votes.map(n=>'V0'+Number(typeof n==='number'?n:n.id)).join(' · ')||'Genesis')+
       '<div class="ex-actions">'+previous+next+more('/api/block/'+b.height,'Signed block JSON')+'</div>';
     return wrapper('Block #'+num(b.height),meta,more('/explorer/blocks','All blocks'),'box','panel ex-record')+transactionList(all.filter(t=>t.height===b.height));
   }
@@ -279,6 +279,7 @@ function renderExplorer(ctx) {
     const t=all.find(x=>x.id===id.toUpperCase());
     if(!t)return noRecord();
     const block=blocks.find(b=>b.height===t.height);
+    if(!block)return noRecord();
     const meta=kv('Transaction',copied(t.id,0))+kv('Sender',acct(t.from))+kv('Block',height(t.height))+
       kv('Time · UTC',esc(iso(t.time)))+kv('Nonce',num(t.nonce))+kv('Votes',block.votes.length+' / '+seats)+
       `<p class="ex-proof" data-ex-proof="${t.id}">Reading the node receipt…</p>`+
@@ -362,6 +363,7 @@ function mountExplorer({nav,notify,rpc}){
     const button=event.target.closest('[data-ex-watch]');
     if(!(button instanceof HTMLButtonElement))return;
     const symbol=button.dataset.exWatch;
+    if(!symbol)return;
     if(!Object.hasOwn(state.tokens,symbol))return;
     const saved=readStars(state);
     if(saved.has(symbol))saved.delete(symbol);else saved.add(symbol);

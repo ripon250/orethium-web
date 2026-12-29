@@ -1,7 +1,7 @@
 import { sign } from './crypto.js';
 // A mining worker can only construct a mine action for its original account.
 // There is no route from this mode back to arbitrary transaction signing.
-function miningOnly(wallet:{secretKey:Uint8Array}, from:string, network:string) {
+function miningOnly(wallet:Parameters<typeof sign>[0], from:string, network:string) {
   self.onmessage = ({data}:MessageEvent<{nonce:number;epoch:number;solution:number}>) => {
     try {
       const {nonce, epoch, solution} = data;
@@ -18,7 +18,7 @@ function miningOnly(wallet:{secretKey:Uint8Array}, from:string, network:string) 
     }
   };
 }
-self.onmessage = ({ data: { wallet, actions, nonce, from, mineNetwork } }:MessageEvent<{wallet:{secretKey:Uint8Array};actions:object[];nonce:number;from:string;mineNetwork?:string}>) => {
+self.onmessage = ({ data: { wallet, actions, nonce, from, mineNetwork } }:MessageEvent<{wallet:Parameters<typeof sign>[0];actions:Record<string,unknown>[];nonce:number;from:string;mineNetwork?:string}>) => {
   if (mineNetwork) return miningOnly(wallet,from,mineNetwork);
   try {
     const txs = actions.map((action, i) => sign(wallet, nonce + i, action, from));

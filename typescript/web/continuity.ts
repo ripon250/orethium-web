@@ -1,14 +1,14 @@
 // Compatibility for already-running disposable pilots. New pilots redirect
 // at the HTTP boundary. Independent gateways reuse the site's wallet component.
-async function request(path:string,data:object=undefined,signal=AbortSignal.timeout(30000)){
+async function request(path:string,data:object|null|undefined=undefined,signal=AbortSignal.timeout(30000)):Promise<{token:string;disposable?:boolean}>{
   const token=data?(await request('session')).token:null;
   const r=await fetch('/api/'+path,{redirect:'error',signal,
-    ...(data?{method:'POST',headers:{'content-type':'application/json','x-oth-local':token},body:JSON.stringify(data)}:{})});
+    ...(data?{method:'POST',headers:{'content-type':'application/json','x-oth-local':token!},body:JSON.stringify(data)}:{})});
   const answer=await r.json();
   if(!r.ok)throw Error(answer.error??'Request failed');
   return answer;
 }
-const main=document.getElementById('main');
+const main=document.getElementById('main')!;
 try{
   const status=await request('status');
   if(status.disposable&&location.port==='19760'){

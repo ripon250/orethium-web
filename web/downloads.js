@@ -20,7 +20,7 @@ const symbol=({id,group})=>group==='Verification'?'shield-check':group==='Develo
 export function downloadsPage({head,icon,a}){
   return head('Distribution','Downloads','',a('/developers','Developer guides','book-open','btn compact'))+
     `<div class="downloads11">
-      <section class="dl-intro"><div><small><i></i> Local release &nbsp; / &nbsp; v0.11.0 · Build 18</small>
+      <section class="dl-intro"><div><small><i></i> Local release &nbsp; / &nbsp; v0.11.0 · Build 19</small>
       <h2>Orethium <span>for your device</span></h2><p>Use test accounts only. Windows builds are unsigned. Android apps are debug builds. iOS downloads contain source projects.</p>
       <div class="dl-extra"><a href="/wallet" class="btn compact">${icon('wallet',16)}Web wallet</a><a href="/mining" class="btn compact">${icon('cpu',16)}Web miner</a><a href="/network?net=testnet" class="btn compact">${icon('network',16)}Testnet</a><a href="/developers/node-roles" class="btn compact">${icon('server',16)}Node tools</a></div></div>${artwork}</section>
       <div id="build-shelf" aria-live="polite"><p class="hint">Checking the signed build list…</p></div>
@@ -45,8 +45,8 @@ export async function mountDownloads({rpc,icon,esc,fail}){
       file.disabled=true;
       return;
     }
-    const selected=new URLSearchParams(location.search).get('platform');
-    const draw=group=>{
+    const selected=new URLSearchParams(location.search).get('platform')??'';
+    const draw=(group)=>{
       const visible=items.filter(f=>group==='All'||f.group===group);
       shelf.innerHTML=`<div class="dl-filters" role="group" aria-label="Filter downloads">${groups.filter(g=>g==='All'||items.some(f=>f.group===g)).map(g=>
         `<button type="button" data-platform="${g}" aria-pressed="${g===group}">${g}${g==='All'?' · '+items.length:''}</button>`).join('')}</div>

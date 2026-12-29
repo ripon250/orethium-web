@@ -1,3 +1,4 @@
+import type * as M from './models.js';
 import { findAll } from './dom.js';
 import {icon} from './icons.js';
 
@@ -37,7 +38,7 @@ function shield(){
     <path d="M79 100L101 123L144 80" fill="none" stroke="url(#irisLight)" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>
   </g></svg>`;
 }
-function rates(evidence){
+function rates(evidence: M.UI<'evidence'>['evidence']){
   const values=[evidence.hybridSample.transactionsPerSecond,evidence.fast.matched.medianTPS,evidence.fast.pipeline.medianTPS,...evidence.sustained.map(d=>d.tps)];
   const max=Math.max(...values);
   const bars=values.map((v,i)=>{
@@ -56,7 +57,7 @@ function rates(evidence){
   <path d="M22 174H379M22 142H379M22 110H379M22 78H379M22 46H379" stroke="#76f4df" opacity=".22" stroke-dasharray="4 6"/>
   ${bars.join('')}</svg>`;
 }
-export function inside({state,hybrid,evidence,a,kv,label,money,coin}){
+export function inside({state,hybrid,evidence,a,kv,label,money,coin}: M.UI<'evidence'|'a'|'kv'|'label'|'money'>&{state:M.State;hybrid:boolean;coin:string}){
   const bonds=state.economy.validators.reduce((sum,v)=>sum+v.selfStake,0);
   const [short,long]=evidence.sustained;
   return `<section class="deepdive core-story">
@@ -103,7 +104,7 @@ function syntax(code:string,esc:(text:string)=>string){
   return code.split(/("[^"\n]*"|'[^'\n]*'|\b(?:const|await|fetch|console|curl|Invoke-RestMethod|log|json)\b)/g)
     .map((token,i)=>i%2?`<span class="${/^['"]/.test(token)?'sample-str':'sample-kw'}">${esc(token)}</span>`:esc(token)).join('');
 }
-export function builder({a,label,library,btn,esc}){
+export function builder({a,label,library,btn,esc}: M.UI<'a'|'label'|'btn'|'esc'>&{library:M.Guide[]}){
   const snippets=library.reduce((n,g)=>n+g.sections.filter(s=>s.code).length,0);
   return `<section class="docpromo build-deck">
     <div class="build-message">${label('terminal','Developer hub')}
@@ -120,13 +121,13 @@ export function builder({a,label,library,btn,esc}){
     <div class="build-jumps">${[['api-read','API reference','network'],['transactions','Transactions','layers-3'],['wasm-deploy','Deploy WASM','code-xml']].map(([slug,title,ico])=>a('/developers/'+slug,icon(ico,18)+title,'arrow-up-right','jump-card')).join('')}</div>
   </section>`;
 }
-export function mountBuilder(esc){
+export function mountBuilder(esc: M.Studio['esc']){
   const card=document.querySelector('.build-code');
   if(!card)return;
   findAll(card, '[data-example]', HTMLButtonElement).forEach(button=>{
     button.onclick=()=>{
       findAll(card, '[data-example]', HTMLButtonElement).forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
-      card.querySelector('pre code').innerHTML=syntax(examples[Number(button.dataset.example)][1],esc);
+      card.querySelector('pre code')!.innerHTML=syntax(examples[Number(button.dataset.example)][1],esc);
     };
   });
 }

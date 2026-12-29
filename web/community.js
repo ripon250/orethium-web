@@ -251,8 +251,8 @@ export async function mountCommunity({ rpc, notify, fail, downloadJson, esc, ico
       .join('');
     get('#community-editor').innerHTML = editor();
     const values = (editing ? findEntry(editing) : drafts.get(tab)) || {};
-    for (const field of get('#community-form')?.elements || []) {
-      if (field.name && Object.hasOwn(values, field.name)) field.value = values[field.name];
+    for (const field of find(root,'#community-form',HTMLFormElement)?.elements || []) {
+      if ((field instanceof HTMLInputElement||field instanceof HTMLTextAreaElement||field instanceof HTMLSelectElement) && field.name && Object.hasOwn(values, field.name)) field.value = values[field.name];
     }
     queue();
   }
@@ -285,7 +285,7 @@ export async function mountCommunity({ rpc, notify, fail, downloadJson, esc, ico
         b.disabled = false;
         delete b.dataset.cmBusy;
       });
-      get('[data-community-export]').disabled = !data;
+      find(root,'[data-community-export]',HTMLButtonElement).disabled = !data;
     }
   }
   root.addEventListener('click', (e) => {
@@ -310,7 +310,7 @@ export async function mountCommunity({ rpc, notify, fail, downloadJson, esc, ico
       queue();
       return;
     }
-    if (d.communityTab) {
+    if (d.communityTab && Object.hasOwn(views,d.communityTab)) {
       lastTab = tab = d.communityTab;
       page = 0;
     }

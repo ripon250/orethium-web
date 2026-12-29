@@ -1,3 +1,4 @@
+import type * as M from './models.js';
 import { find, findAll, isField, textFields } from './dom.js';
 import {routingFields,displayPolicy,signedPolicy,previewUnits,displayAmount} from './routing.js';
 import {creatorFeeMilliPct} from './tiers.js';
@@ -9,13 +10,13 @@ const socials = [
   ['telegram','Telegram','t.me/community','send'],
   ['discord','Discord','discord.gg/invite','messages-square']
 ];
-const domains = {x:['x.com','twitter.com'],telegram:['t.me','telegram.me'],discord:['discord.com','discord.gg']};
-const esc = value=>String(value??'').replace(/[&<>"']/g, c=>({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+const domains:Record<string,string[]> = {x:['x.com','twitter.com'],telegram:['t.me','telegram.me'],discord:['discord.com','discord.gg']};
+const esc = (value: unknown)=>String(value??'').replace(/[&<>"']/g, c=>({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]!));
 const drafts = new Map();
 const active = new WeakMap();
-export const rateText = bps=>Number((Number(bps||0)/100).toFixed(2))+'%';
+export const rateText = (bps: number)=>Number((Number(bps||0)/100).toFixed(2))+'%';
 
-function webLink(field,raw){
+function webLink(field: string,raw: string){
   if(!raw.trim())return '';
   const invalid=()=>{throw Error('Enter a valid HTTPS '+field+' link.')};
   let value=raw.trim();
@@ -23,18 +24,18 @@ function webLink(field,raw){
   if(!/^[a-z]+:/i.test(value))value='https://'+value;
   if(!/^https:\/\/[!-~]+$/i.test(value) || /["'<>\x60\\]/.test(value) || /%(?![a-f0-9]{2})/i.test(value))invalid();
   let u;
-  try{u=new URL(value)}catch{invalid()}
+  try{u=new URL(value)}catch{return invalid()}
   if(!u.hostname.includes('.')||u.username||u.password||u.port||u.href.length>240||!/\.[a-z]{2,63}$/.test(u.hostname) ||
     u.hostname.split('.').some(x=>!/^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?$/.test(x)))invalid();
   if(domains[field]&&(!domains[field].includes(u.hostname.replace(/^www\./,'')) || !/^\/[^/]+/.test(u.pathname)))invalid();
   return u.href;
 }
 
-export function tokenLogo(t,small=false) {
+export function tokenLogo(t: {profile?:Record<string,string>;symbol:string},small=false) {
   const u=t.profile?.logo;
   return `<span class="assetmark ${small?'tiny':''}">${u?`<img alt="${esc(t.symbol)} logo" src="${esc(u)}">`:esc(t.symbol?.slice(0,2)||'◇')}</span>`;
 }
-function profileLinks(p,review){
+function profileLinks(p: Record<string,string>,review: boolean){
   let links='';
   for(const [key,name,,ico] of socials) {
     if(!p[key])continue;
@@ -44,22 +45,22 @@ function profileLinks(p,review){
   }
   return links?`<div class="profiles ${review?'full':''}">${links}</div>`:'';
 }
-export function profileView(t,review=false){
+export function profileView(t: {profile?:Record<string,string>;symbol:string;name:string},review=false){
   const p=t.profile||{};
   return `<div class="tokenbio">${p.banner?`<img class="profilebanner" alt="${esc(t.symbol)} banner" src="${esc(p.banner)}">`:''}
   <div class="assetline">${tokenLogo(t)}<div><h3>${esc(t.name)}</h3><strong>${esc(t.symbol)}</strong></div></div>
   ${p.description?`<p>${esc(p.description)}</p>`:''}${profileLinks(p,review)}</div>`;
 }
 
-const mediaField = (key,title,ratio)=>`<div class="mediaslot">
+const mediaField = (key: string,title: string,ratio: string)=>`<div class="mediaslot">
 <label class="dropart" data-upload="${key}">
 <input type="file" aria-label="Upload ${key}" accept="image/png,image/jpeg,image/webp" data-file="${key}">
 <span class="art-icon">${icon(key==='logo'?'image-up':'gallery-horizontal-end',24)}</span>
 <span><b>${title}</b><small>${ratio} · <span>Upload</span></small></span></label>
 <button type="button" hidden data-remove="${key}" aria-label="Remove ${key}">${icon('x',14)}</button></div>`;
 
-const section=(n,label,badge='')=>`<h2 class="stepname"><span>0${n}</span>${label}${badge?`<small>${badge}</small>`:''}</h2>`;
-export function studio({field,amt,launch=false,unlocked=false}) {
+const section=(n: number,label: string,badge='')=>`<h2 class="stepname"><span>0${n}</span>${label}${badge?`<small>${badge}</small>`:''}</h2>`;
+export function studio({field,amt,launch=false,unlocked=false}: M.UI<'field'|'amt'>&{launch?:boolean;unlocked?:boolean}) {
   return `<div class="artboard">
     <form data-op="${launch?'launch':'createToken'}" id="studioForm" class="panel createlab" autocomplete="off">
     ${section(1,'Token identity','Fixed supply')}
@@ -88,7 +89,7 @@ export function studio({field,amt,launch=false,unlocked=false}) {
     <a class="textlink" href="${unlocked?'/developers/assets':'/wallet'}">${unlocked?'Token guide':'Open wallet'}${icon('arrow-up-right',15)}</a></div>
     </aside></div>`;
 }
-async function raster(file,kind) {
+async function raster(file: File,kind: string) {
   const banner=kind==='banner',ratio=banner?3:1;
   if(!file||file.size>8_000_000||!['image/png','image/jpeg','image/webp'].includes(file.type))throw Error('Choose a PNG, JPG or WebP up to 8 MB.');
   let bmp;
@@ -100,6 +101,7 @@ async function raster(file,kind) {
     for(const size of (banner?[1200,960,768,576,384]:[384,288,224,160,112])){
       canvas.width=size;canvas.height=size/ratio;
       const c=canvas.getContext('2d');
+      if(!c)throw Error('Canvas unavailable.');
       c.imageSmoothingQuality='high';
       c.drawImage(bmp,(bmp.width-w)/2,(bmp.height-h)/2,w,h,0,0,size,size/ratio);
       for(const quality of [.92,.78,.6]){
@@ -111,7 +113,7 @@ async function raster(file,kind) {
     throw Error('Image is too complex. Choose a smaller file.');
   }finally{bmp.close()}
 }
-export function studioAction(f,units,state,from){
+export function studioAction(f: HTMLFormElement,units: M.Studio['units'],state: M.State,from: string){
   const data=textFields(f), d=active.get(f);
   if(d.waiting.size)throw Error('Wait for the image preview.');
   const symbol=data.symbol.trim().toUpperCase(), name=data.name.trim();
@@ -125,18 +127,18 @@ export function studioAction(f,units,state,from){
   for(const [k] of socials)if(data[k].trim())profile[k]=webLink(k,data[k]);
   return {type:'createToken',symbol,name,supply:units(data.supply),profile,...signedPolicy(data,from)};
 }
-export function clearStudio(key){drafts.delete(key)}
+export function clearStudio(key: string){drafts.delete(key)}
 export function mountStudio(){
   const f=find(document, '#studioForm', HTMLFormElement);
   if(!f)return;
-  const key=f.dataset.op,root=f.closest('.artboard'),el=s=>root.querySelector(s);
+  const key=f.dataset.op,root=f.closest('.artboard')!,el=(s: string)=>root.querySelector<HTMLElement>(s)!;
   const d=drafts.get(key)||{images:{},values:{},waiting:new Map()};
   drafts.set(key,d);active.set(f,d);
   for(const [k,v] of Object.entries<string>(d.values)){
     const field=f.elements.namedItem(k);
     if(isField(field))field.value=v;
   }
-  const err=el('.inlineerror');
+  const err=el('.inlineerror')!;
   const refresh=()=>{
     for(const c of f.querySelectorAll('[name]'))if(isField(c))c.disabled=false;
     const v=d.values=textFields(f), profile={...d.images,description:v.description.trim()};
@@ -149,43 +151,43 @@ export function mountStudio(){
     const supply=previewUnits(v.supply);
     el('#showSupply').textContent=supply?displayAmount(supply):'—';
     el('#lettercount').textContent=v.description.length+' / 280';
-    displayPolicy(el,v,f);
+    displayPolicy(el!,v,f);
     for(const k of ['logo','banner']){
-      const box=el(`[data-upload="${k}"]`), art=d.images[k];
+      const box=el(`[data-upload="${k}"]`)!, art=d.images[k];
       el(`[data-remove="${k}"]`).hidden=!art;
-      box.querySelector('small span').textContent=d.waiting.has(k)?'Processing':art?'Replace':'Upload';
-      box.querySelector('.art-icon').innerHTML=art?`<img alt="" src="${art}">`:icon(k==='logo'?'image-up':'gallery-horizontal-end',24);
+      box.querySelector('small span')!.textContent=d.waiting.has(k)?'Processing':art?'Replace':'Upload';
+      box.querySelector('.art-icon')!.innerHTML=art?`<img alt="" src="${art}">`:icon(k==='logo'?'image-up':'gallery-horizontal-end',24);
     }
   };
   d.repaint=refresh;
   const update=()=>{err.textContent='';refresh()};
   for(const box of findAll(f, '[data-upload]', HTMLElement)){
-    const k=box.dataset.upload,input=box.querySelector('input');
-    const load=async file=>{
+    const k=box.dataset.upload!,input=box.querySelector('input')!;
+    const load=async (file: File)=>{
       if(!file)return;
       const tag=Symbol();d.waiting.set(k,tag);update();
       try{
         const value=await raster(file,k);
         if(d.waiting.get(k)===tag)d.images[k]=value;
-      }catch(error){if(d.waiting.get(k)===tag){err.textContent=error.message;box.querySelector('input').focus()}}
+      }catch(error){if(d.waiting.get(k)===tag){err.textContent=(error instanceof Error ? error.message : String(error));box.querySelector('input')!.focus()}}
       finally{if(d.waiting.get(k)===tag)d.waiting.delete(k);input.value='';d.repaint()}
     };
-    input.onchange=()=>load(input.files[0]);
+    input.onchange=()=>load(input.files![0]);
     box.ondragover=e=>{e.preventDefault();box.classList.add('dragging')};
     box.ondragleave=()=>box.classList.remove('dragging');
-    box.ondrop=e=>{e.preventDefault();box.classList.remove('dragging');load(e.dataTransfer.files[0])};
+    box.ondrop=e=>{e.preventDefault();box.classList.remove('dragging');if(e.dataTransfer)load(e.dataTransfer.files[0])};
     el(`[data-remove="${k}"]`).onclick=()=>{delete d.images[k];d.waiting.delete(k);update()};
   }
-  for(const btn of findAll(f, '[data-pct]', HTMLButtonElement))btn.onclick=()=>{find(f,'[name=creatorRate]',HTMLInputElement).value=btn.dataset.pct;update()};
-  el('[data-resetdraft]').onclick=()=>{f.reset();d.images={};d.waiting.clear();update();find(f,'[name=name]',HTMLInputElement).focus()};
+  for(const btn of findAll(f, '[data-pct]', HTMLButtonElement))btn.onclick=()=>{find(f,'[name=creatorRate]',HTMLInputElement)!.value=btn.dataset.pct!;update()};
+  el('[data-resetdraft]').onclick=()=>{f.reset();d.images={};d.waiting.clear();update();find(f,'[name=name]',HTMLInputElement)!.focus()};
   f.oninput=update;
   f.onchange=e=>{if(e.target instanceof HTMLSelectElement)update()};
   refresh();
 }
 
-export function swapEstimate(pool,side,input,slip) {
+export function swapEstimate(pool: M.Pool,side: string,input: number,slip: number|string) {
   const buy=side==='buy',rate=BigInt(creatorFeeMilliPct(pool));
-  const charge=n=>Number(BigInt(n)*rate/100000n);
+  const charge=(n: number)=>Number(BigInt(n)*rate/100000n);
   const net=BigInt(buy?input-charge(input):input)*9970n;
   const gross=Number(BigInt(buy?pool.token:pool.oth)*net/(BigInt(buy?pool.oth:pool.token)*10000n+net));
   const creatorFee=charge(buy?input:gross);
@@ -194,6 +196,6 @@ export function swapEstimate(pool,side,input,slip) {
   if(!min)throw Error('Amount too small for this pool');
   return {out,min,creatorFee,unit:buy?pool.symbol:'OTH'};
 }
-export function feeLine(pool,q){
+export function feeLine(pool: M.Pool,q: ReturnType<typeof swapEstimate>){
   return `<div class="kv"><span>Creator fee · ${creatorFeeMilliPct(pool)/1000+'%'}</span><b>${displayAmount(q.creatorFee)} OTH</b></div>`;
 }

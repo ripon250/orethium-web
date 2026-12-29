@@ -51,3 +51,118 @@ export function ballotStatus(p:{closes:number;yes:number;no:number;total:number;
   if(p.yes<=p.no)return 'Declined';
   return time<p.reviewAt?'Review delay':'Recommended';
 }
+
+export type Recipient = {to:string;amount:number};
+export type HandoffAction = {network:string} & (
+  | ({type:'transfer';memo:string} & Recipient)
+  | {type:'multiTransfer';memo:string;payments:Recipient[]}
+  | {type:'stake'|'unstake';validator:number;amount:number}
+  | {type:'claimRewards'|'cancelRotation'|'cancelRecovery'}
+  | ({type:'sendToken';symbol:string} & Recipient)
+  | {type:'revokeToken';symbol:string;spender:string;expected:number}
+  | {type:'unlockToken';symbol:string;id:string}
+  | {type:'transferNft';id:string;to:string}
+  | {type:'cancelPayment';id:string}
+);
+export type Handoff = {format:'OTH-REQUEST-1';chainId:string;from:string;nonce:number;action:HandoffAction};
+
+// Parse before displaying or signing. Construct a fresh, deterministic projection
+// so the native reply can be compared independent of JSON property order.
+export function readHandoff(input:unknown,from:string,valid:(address:string)=>boolean,extended:boolean):Handoff {
+  function exact(value:unknown, keys:string[]):asserts value is Record<string,unknown> {
+    if(!value || Object.getPrototypeOf(value)!==Object.prototype ||
+       Object.keys(value).length!==keys.length || !keys.every(k=>Object.hasOwn(value,k)))
+      throw Error('Unexpected request fields.');
+  }
+  function units(n:unknown,limit=1e15) {
+    if(typeof n!=='number'||!Number.isSafeInteger(n)||n<1||n>limit)throw Error('Check the amount or sequence number.');
+    return n;
+  }
+  function recipient(to:unknown) {
+    if(typeof to!=='string'||to===from||!valid(to))throw Error('Check the recipient address and letter case.');
+    return to;
+  }
+  function symbol(value:unknown) {
+    if(typeof value!=='string'||!/^[A-Z][A-Z0-9]{1,11}$/.test(value)||value==='OTH')throw Error('Invalid issued token symbol.');
+    return value;
+  }
+  function id(value:unknown) {
+    if(typeof value!=='string'||!/^[0-9A-F]{64}$/.test(value))throw Error('Invalid transaction ID.');
+    return value;
+  }
+  exact(input,['format','chainId','from','nonce','action']);
+  if(input.format!=='OTH-REQUEST-1'||input.chainId!=='orethium-local-1'||input.from!==from||!valid(from))
+    throw Error('Expected a local request for this wallet.');
+  const nonce=units(input.nonce,Number.MAX_SAFE_INTEGER);
+  const a=input.action as Record<string,unknown>;
+  if(!a||typeof a!=='object'||!('type' in a)||!('network' in a))throw Error('Missing action or network.');
+  const {network,type}=a;
+  if(typeof network!=='string'||!/^[a-f0-9]{64}$/.test(network))throw Error('Use the exact 64-character network ID.');
+  if(type!=='transfer'&&!extended)throw Error('This action requires a Hybrid 04 wallet.');
+  const fields=['type','network'];
+  let action:HandoffAction;
+  switch(type){
+    case 'transfer':
+    case 'multiTransfer': {
+      const memo='memo' in a?a.memo:'';
+      if(typeof memo!=='string'||memo.length>120||(memo&&!memo.trim())||/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/u.test(memo))
+        throw Error('Memo must contain up to 120 printable characters.');
+      if('memo' in a)fields.push('memo');
+      if(type==='transfer'){
+        exact(a,[...fields,'to','amount']);
+        action={type,network,to:recipient(a.to),amount:units(a.amount),memo};
+      }else{
+        exact(a,[...fields,'payments']);
+        if(!Array.isArray(a.payments)||!a.payments.length||a.payments.length>64)throw Error('Use 1–64 recipients.');
+        const seen=new Set<string>();
+        let remaining=1e15;
+        const payments=a.payments.map((row:unknown)=>{
+          exact(row,['to','amount']);
+          const to=recipient(row.to),amount=units(row.amount,remaining);
+          if(seen.has(to))throw Error('Duplicate recipient.');
+          seen.add(to);
+          remaining-=amount;
+          return {to,amount};
+        });
+        action={type,network,payments,memo};
+      }
+      break;
+    }
+    case 'stake':
+    case 'unstake':
+      exact(a,[...fields,'validator','amount']);
+      action={type,network,validator:units(a.validator,7),amount:units(a.amount)};
+      break;
+    case 'claimRewards':
+    case 'cancelRotation':
+    case 'cancelRecovery':
+      exact(a,fields);
+      action={type,network};
+      break;
+    case 'sendToken':
+      exact(a,[...fields,'symbol','to','amount']);
+      action={type,network,symbol:symbol(a.symbol),to:recipient(a.to),amount:units(a.amount)};
+      break;
+    case 'revokeToken':
+      exact(a,[...fields,'symbol','spender','expected']);
+      action={type,network,symbol:symbol(a.symbol),spender:recipient(a.spender),expected:units(a.expected,Number.MAX_SAFE_INTEGER-1)};
+      break;
+    case 'unlockToken':
+      exact(a,[...fields,'symbol','id']);
+      action={type,network,symbol:symbol(a.symbol),id:id(a.id)};
+      break;
+    case 'transferNft':
+      exact(a,[...fields,'id','to']);
+      action={type,network,id:id(a.id),to:recipient(a.to)};
+      break;
+    case 'cancelPayment':
+      exact(a,[...fields,'id']);
+      action={type,network,id:id(a.id)};
+      break;
+    default: throw Error('Unsupported offline action.');
+  }
+  const order:Handoff={format:input.format,chainId:input.chainId,from,nonce,action};
+  if(utf8.encode(JSON.stringify(order)).length>8192)throw Error('Request too large for offline review.');
+  return order;
+}
+

@@ -10,6 +10,6 @@ self.onmessage = ({ data }:MessageEvent<{action:'issue';anchor:object}|{action:'
       self.postMessage({ok:true, result});
     } else throw Error('Unknown operation');
   } catch (e) {
-    self.postMessage({ok:false, error:e instanceof SyntaxError ? 'Invalid checkpoint JSON' : e.message});
+    self.postMessage({ok:false, error:e instanceof SyntaxError ? 'Invalid checkpoint JSON' : (e instanceof Error ? e.message : String(e))});
   }
 };

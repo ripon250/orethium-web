@@ -12,7 +12,7 @@ const folders = ['client', 'sdk', 'web', 'wallets', 'miners', 'pool'];
 const external = new Set(['web/crypto.js','web/agility-crypto.js','web/safe-crypto.js','web/icons.js',
   'web/pow-worker.js','sdk/light10.test.mjs']);
 const pathFor = (/** @type {string} */ name) => join(root, name);
-function project(directory,file='tsconfig.json') {
+export function project(directory,file='tsconfig.json') {
   const config = ts.getParsedCommandLineOfConfigFile(join(directory,file), {}, {
     ...ts.sys, onUnRecoverableConfigFileDiagnostic(diagnostic) {
       throw Error(ts.flattenDiagnosticMessageText(diagnostic.messageText,'\n'));
@@ -32,7 +32,7 @@ function canonical(text) {
     verbatimModuleSyntax:true,removeComments:true,
   }}).outputText;
 }
-function generate(input,name) {
+export function generate(input,name) {
   // Native type stripping leaves padding to preserve column numbers. Compact
   // only that padding, retaining comments, templates, line endings and strings.
   const stripped = stripTypeScriptTypes(input);

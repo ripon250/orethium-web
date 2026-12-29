@@ -65,8 +65,8 @@ function run(data) {
 export function mountAgility({state,downloadJson,rpc}) {
   const view=document.querySelector('.agility');
   if (!view) return;
-  const el=id=>find(view,'#ag-'+id,HTMLElement);
-  const inputFor=id=>find(view,'#ag-'+id,HTMLInputElement);
+  const el=(id)=>find(view,'#ag-'+id,HTMLElement);
+  const inputFor=(id)=>find(view,'#ag-'+id,HTMLInputElement);
   const issue=find(view,'#ag-issue',HTMLButtonElement), verify=find(view,'#ag-verify',HTMLButtonElement);
   const controls=[issue,verify,...['pin','proof','expected'].map(inputFor)];
   const anchor={network:state.network,genesis:state.blocks[0].hash,height:state.height,tip:state.blocks.at(-1).hash};
@@ -75,7 +75,7 @@ export function mountAgility({state,downloadJson,rpc}) {
     el('status').textContent=label;
     el('desc').textContent=detail;
   };
-  const file=async id=>{
+  const file=async (id)=>{
     const input=inputFor(id).files[0];
     if (!input || !input.size || input.size>65536) throw Error('Select both JSON files, each up to 64 KiB.');
     return input.text();
@@ -113,7 +113,7 @@ export function mountAgility({state,downloadJson,rpc}) {
       announce(action==='issue'?'Rotation verified':'Saved checkpoint verified',
         '4 of 4 signatures passed · 2 retiring approvals · 2 new attestations · Block #'+anchor.height,'pass');
     } catch (error) {
-      announce('Verification stopped',error.message,'error');
+      announce('Verification stopped',(error instanceof Error ? error.message : String(error)),'error');
     } finally {
       for(const control of controls) control.disabled=false;
     }

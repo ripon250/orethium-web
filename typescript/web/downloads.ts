@@ -1,3 +1,4 @@
+import type * as M from './models.js';
 import { find } from './dom.js';
 const groups=['All','Windows','Android','Browser','iOS','Developers','Verification'];
 const artwork=`<svg class="dl-art" viewBox="0 0 300 178" fill="none" aria-hidden="true">
@@ -16,11 +17,11 @@ const artwork=`<svg class="dl-art" viewBox="0 0 300 178" fill="none" aria-hidden
 <path class="dl-arrow" d="M150 14v48m-17-17 17 17 17-17" stroke="#bffff4" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
 const size:(bytes:number)=>string=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':n>=1024?(n/1024).toFixed(1)+' KB':n+' B';
-const symbol=({id,group})=>group==='Verification'?'shield-check':group==='Developers'?'terminal':id.includes('miner')?'cpu':id==='portfolio'?'activity':'wallet';
-export function downloadsPage({head,icon,a}){
+const symbol=({id,group}: {id:string;group:string})=>group==='Verification'?'shield-check':group==='Developers'?'terminal':id.includes('miner')?'cpu':id==='portfolio'?'activity':'wallet';
+export function downloadsPage({head,icon,a}: M.UI<'head'|'icon'|'a'>){
   return head('Distribution','Downloads','',a('/developers','Developer guides','book-open','btn compact'))+
     `<div class="downloads11">
-      <section class="dl-intro"><div><small><i></i> Local release &nbsp; / &nbsp; v0.11.0 · Build 18</small>
+      <section class="dl-intro"><div><small><i></i> Local release &nbsp; / &nbsp; v0.11.0 · Build 19</small>
       <h2>Orethium <span>for your device</span></h2><p>Use test accounts only. Windows builds are unsigned. Android apps are debug builds. iOS downloads contain source projects.</p>
       <div class="dl-extra"><a href="/wallet" class="btn compact">${icon('wallet',16)}Web wallet</a><a href="/mining" class="btn compact">${icon('cpu',16)}Web miner</a><a href="/network?net=testnet" class="btn compact">${icon('network',16)}Testnet</a><a href="/developers/node-roles" class="btn compact">${icon('server',16)}Node tools</a></div></div>${artwork}</section>
       <div id="build-shelf" aria-live="polite"><p class="hint">Checking the signed build list…</p></div>
@@ -33,20 +34,20 @@ export function downloadsPage({head,icon,a}){
       <p>This identity belongs to the local development build. It does not establish an independent review, a Windows publisher certificate or a store release.</p></details>
     </div>`;
 }
-export async function mountDownloads({rpc,icon,esc,fail}){
-  const shelf=find(document, '#build-shelf', HTMLElement),file=find(document, '#dl-file', HTMLInputElement),out=find(document, '#dl-result', HTMLElement);
+export async function mountDownloads({rpc,icon,esc,fail}: M.Studio){
+  const shelf=find(document, '#build-shelf', HTMLElement)!,file=find(document, '#dl-file', HTMLInputElement)!,out=find(document, '#dl-result', HTMLElement)!;
   file.disabled=true;
   try{
     const {items,pin}:{items:{id:string;title:string;group:string;kind:string;description:string;size:number;name:string;sha256:string}[];pin:string}=await rpc('downloads');
     if(!shelf.isConnected)return;
-    document.querySelector('#dl-pin').textContent=pin;
+    document.querySelector('#dl-pin')!.textContent=pin;
     if(!items.length){
       shelf.innerHTML='<p class="hint">No verified packages are installed on this node. Place the signed build list and packages in the download directory.</p>';
       file.disabled=true;
       return;
     }
-    const selected=new URLSearchParams(location.search).get('platform');
-    const draw=group=>{
+    const selected=new URLSearchParams(location.search).get('platform')??'';
+    const draw=(group: string)=>{
       const visible=items.filter(f=>group==='All'||f.group===group);
       shelf.innerHTML=`<div class="dl-filters" role="group" aria-label="Filter downloads">${groups.filter(g=>g==='All'||items.some(f=>f.group===g)).map(g=>
         `<button type="button" data-platform="${g}" aria-pressed="${g===group}">${g}${g==='All'?' · '+items.length:''}</button>`).join('')}</div>
@@ -67,24 +68,24 @@ export async function mountDownloads({rpc,icon,esc,fail}){
         else url.searchParams.set('platform',b.dataset.platform);
         history.replaceState(history.state,'',url);
         draw(b.dataset.platform);
-        find(shelf, '[aria-pressed=true]', HTMLButtonElement).focus({preventScroll:true});
+        find(shelf, '[aria-pressed=true]', HTMLButtonElement)!.focus({preventScroll:true});
       }else if(b.dataset.hash){
         try{await navigator.clipboard.writeText(b.dataset.hash);b.textContent='Copied'}catch{fail(Error('Select and copy the full digest manually.'))}
       }
     };
     file.onchange=async()=>{
-      const f=file.files[0];
+      const f=file.files![0];
       if(!f){out.textContent='';delete out.dataset.match;return}
       out.dataset.match='false';out.textContent='Checking file…';
       if(!items.some(x=>x.size===f.size)){out.textContent='No build matches this file size.';return}
       try{
         const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()));
-        if(f!==file.files[0])return;
+        if(f!==file.files![0])return;
         const digest=Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
         const item=items.find(x=>x.size===f.size&&x.sha256===digest);
         out.dataset.match=String(!!item);
         out.textContent=item?'Verified · '+item.name:'Checksum mismatch. Do not install this file.';
-      }catch{if(f===file.files[0])out.textContent='Could not read the selected file.'}
+      }catch{if(f===file.files![0])out.textContent='Could not read the selected file.'}
     };
     file.disabled=false;
   }catch{if(shelf.isConnected){shelf.textContent='Could not verify this release. All downloads are blocked.';file.disabled=true}}

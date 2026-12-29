@@ -1,7 +1,7 @@
 import { find } from './dom.js';
 import {validAddress} from './crypto.js';
 const maxFile=256*1024;
-const splitRow = row => row.includes(',')
+const splitRow = (row) => row.includes(',')
   ? row.split(',').map(value=>value.trim().replace(/^"([^"]*)"$/,'$1'))
   : row.split(/[ \t]+/);
 function payoutRows(text){
@@ -38,7 +38,7 @@ export function payoutCredit(action,address){
   if(action.type==='multiTransfer')return action.payments.find(p=>p.to===address)?.amount;
   if(['transfer','relay','sendName','requestPay'].includes(action.type)&&action.to===address)return action.amount;
 }
-export const payoutTotal = payments => payments.reduce((sum,p)=>sum+p.amount,0);
+export const payoutTotal = (payments) => payments.reduce((sum,p)=>sum+p.amount,0);
 export function payoutDetails(payments,{kv,money,copied}){
   const groups=[];
   for(let i=0;i<payments.length;i+=32){
@@ -67,7 +67,7 @@ export function mountPayouts({units,from,money}){
       const {payments,total,batch}=parsePayouts({delivery:delivery.value,recipients:recipients.value,memo:memo.value},units,from);
       summary.textContent=payments.length.toLocaleString('en-US')+' recipient'+(payments.length===1?'':'s')+' · '+
         money(total)+' OTH · '+batch.length+' transaction'+(batch.length===1?'':'s');
-    }catch(e){summary.textContent=e.message}
+    }catch(e){summary.textContent=(e instanceof Error ? e.message : String(e))}
   };
   let timer;
   recipients.addEventListener('input',()=>{
@@ -94,7 +94,7 @@ export function mountPayouts({units,from,money}){
       update();
     }catch(e){
       csv.value='';
-      summary.textContent='Import failed. '+(e instanceof TypeError?'Choose a UTF-8 CSV file.':e.message);
+      summary.textContent='Import failed. '+(e instanceof TypeError?'Choose a UTF-8 CSV file.':(e instanceof Error ? e.message : String(e)));
     }finally{submit.disabled=csv.disabled=recipients.readOnly=false}
   });
   update();

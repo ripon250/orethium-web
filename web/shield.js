@@ -1,12 +1,12 @@
 import { find, isField } from './dom.js';
 const DAY=86_400_000;
-const esc = value => String(value ?? '').replace(/[&<>"']/g,ch=>({
+const esc = (value) => String(value ?? '').replace(/[&<>"']/g,ch=>({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
 })[ch]);
-const localTime = at => new Date(at).toLocaleString('en-GB',{
+const localTime = (at) => new Date(at).toLocaleString('en-GB',{
   day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'
 });
-const duration = ms => ms%DAY===0 ? ms/DAY+' d' : ms%60_000===0 ? ms/60_000+' min' : ms/1000+' s';
+const duration = (ms) => ms%DAY===0 ? ms/DAY+' d' : ms%60_000===0 ? ms/60_000+' min' : ms/1000+' s';
 const description = {
   shieldSend:'This reserves OTH now. Cancel before release time. After that, either party can sign to pay the fixed recipient.',
   shieldRelease:'Release the reserved OTH to the original recipient. Settlement is final.',
@@ -72,8 +72,8 @@ function shieldPage({state,head,a,from,wallet,signer,money,copied,icon}) {
     <h2>${icon('activity',21)}Wallet health</h2>
     <div class="sh-review">
       ${healthItem('Daily spending cap',!from?'Choose wallet':account?.dailyLimit?money(account.dailyLimit)+' OTH':'No cap','/security')}
-      ${healthItem('Guardian recovery',!from?'Choose wallet':account?.threshold?account.threshold+' of '+account.guardians.length:'No guardians','/security')}
-      ${healthItem('Standby key',!from?'Choose wallet':incident?'Used':nominee?.readyAt<=now&&nominee?.readyAt!=null?'Enrolled':nominee?'Pending':'Not set','#sh-standby')}
+      ${healthItem('Guardian recovery',!from?'Choose wallet':account?.threshold?account.threshold+' of '+(account.guardians?.length??0):'No guardians','/security')}
+      ${healthItem('Standby key',!from?'Choose wallet':incident?'Used':nominee?.readyAt!=null&&nominee.readyAt<=now?'Enrolled':nominee?'Pending':'Not set','#sh-standby')}
       ${healthItem('Address protection',!from?'Choose wallet':locked?'Trusted only':'Optional','#sh-contacts')}
       ${healthItem('Recovery backup','Check offline','/wallet')}
     </div>
@@ -127,6 +127,7 @@ function shieldPage({state,head,a,from,wallet,signer,money,copied,icon}) {
     ${info('The standby key can suspend this account once for 48 hours. It can take control during the second day unless you veto before handover. A veto keeps payments suspended until expiry.',true)}
     ${assigned.map(([owner,acc])=>{
       const {standby:n,incident:i}=acc.shield;
+      if(!n)return '';
       let cmd;
       if (i && !i.vetoed && now>=i.claimAt && now<i.endsAt) cmd=action('Claim control',{type:'shieldRecover',id:i.id,owner},'primary');
       if (!i && n.readyAt===null && now<n.createdAt+DAY) cmd=action('Accept role',{type:'shieldEnroll',id:n.id,owner});
@@ -180,14 +181,14 @@ function mountShield({review,units,notify,validAddress,refreshView}) {
         return review({type,to:target,amount,delayMs});
       }
       review({type,[field]:target});
-    } catch(err) {notify(err.message,true);}
+    } catch(err) {notify((err instanceof Error ? err.message : String(err)),true);}
   };
   root.onclick=e=>{
     if (!(e.target instanceof Element)) return;
     const button=e.target.closest('button[data-shield-action]');
     if(button instanceof HTMLButtonElement) {
       try { review(JSON.parse(button.dataset.shieldAction)); }
-      catch(err) { notify(err.message,true); }
+      catch(err) { notify((err instanceof Error ? err.message : String(err)),true); }
     }
     if(e.target.closest('[data-shield-refresh]')) {
       if (refreshView) refreshView();

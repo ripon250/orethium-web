@@ -2,10 +2,10 @@ import type * as M from './models.js';
 import {creatorFeeMilliPct, CREATOR_TIERS} from './tiers.js';
 import {validAddress} from './crypto.js';
 import {icon} from './icons.js';
-const modes={creator:'Creator',split:'Split wallets',charity:'Charity',holders:'Holder rewards'};
+const modes:Record<string,string>={creator:'Creator',split:'Split wallets',charity:'Charity',holders:'Holder rewards'};
 // Token units and accumulated fees can approach Number.MAX_SAFE_INTEGER.
 // Split before formatting so adjacent micro-units never round together.
-export function displayAmount(n) {
+export function displayAmount(n: number|bigint|string|undefined|null) {
   // Preserve the UI's six-place rounding for non-ledger estimates.
   if(typeof n==='number'&&!Number.isInteger(n) || typeof n==='string'&&!/^[+-]?\d+$/.test(n))
     return (Number(n||0)/1e6).toLocaleString('en-US',{maximumFractionDigits:6});
@@ -16,7 +16,7 @@ export function displayAmount(n) {
 }
 const cash=displayAmount;
 // An account can be both a validator bond beneficiary and a delegator.
-export function stakingRewards(state, owner) {
+export function stakingRewards(state: M.State, owner: string) {
   const delegated=owner ? state.accounts[owner]?.rewards ?? 0 : 0;
   const self=owner ? state.economy.validators.find(v=>v.address===owner)?.rewards ?? 0 : 0;
   return {self,delegated,total:self+delegated};
@@ -24,10 +24,10 @@ export function stakingRewards(state, owner) {
 
 // The vote signs the digest of the entire body, excluding the certificate.
 // Preserve every transaction and the selected validator's full signature.
-export async function evidenceReport(validator, firstFile, secondFile) {
+export async function evidenceReport(validator: number, firstFile: File, secondFile: File) {
   if (!Number.isSafeInteger(validator) || validator<1 || validator>7) throw Error('Select a validator.');
-  const size=value=>new TextEncoder().encode(value).length;
-  async function read(file) {
+  const size=(value: string)=>new TextEncoder().encode(value).length;
+  async function read(file: File) {
     if (!file?.size || file.size>4*1024*1024) throw Error('Select two signed JSON blocks up to 4 MiB each.');
     let block;
     try { block=JSON.parse(await file.text()); } catch { throw Error('Select readable signed block JSON.'); }
@@ -51,23 +51,23 @@ export async function evidenceReport(validator, firstFile, secondFile) {
   if (size(JSON.stringify(report))>764*1024) throw Error('Both records must fit one 768 KiB signed report. Keep the original evidence.');
   return report;
 }
-export function previewUnits(value){
+export function previewUnits(value: string){
   if(typeof value!=='string'||!/^\d{1,10}(\.\d{1,6})?$/.test(value.trim()))return;
   const [whole,part='']=value.trim().split('.');
   const units=Number(whole)*1e6+Number(part.padEnd(6,'0'));
   if(Number.isSafeInteger(units)&&units>0)return units;
 }
-const pct=m=>Number((m/1000).toFixed(3))+'%';
-export const rateOf=(t,p)=>t.tiered?(p?pct(creatorFeeMilliPct(p))+' · Tiered':'Tiered · 0.05–0.95%'):pct(10*(t.creatorFeeBps||0));
-export function destinations(t,p,me,{esc,kv,copied},detail=false) {
+const pct=(m: number)=>Number((m/1000).toFixed(3))+'%';
+export const rateOf=(t: M.Policy,p: M.Pool|undefined)=>t.tiered?(p?pct(creatorFeeMilliPct(p))+' · Tiered':'Tiered · 0.05–0.95%'):pct(10*(t.creatorFeeBps||0));
+export function destinations(t: M.Policy,p: M.Pool|undefined,me: string,{esc,kv,copied}: M.UI<'esc'|'kv'|'copied'>,detail=false) {
   const policy=t.feePolicy||{mode:'creator'};
   if(!t.tiered&&!t.creatorFeeBps)return kv('Creator fee','Off');
-  const recipient=(name,address)=>kv(name,copied(address,detail?0:9));
+  const recipient=(name: string,address: string)=>kv(name,copied(address,detail?0:9));
   let html=kv('Token fee',rateOf(t,p))+kv('Route',modes[policy.mode]);
   if(policy.mode==='charity'){
-    html+=kv('Charity label',esc(policy.name||'Unspecified'))+recipient('Destination',policy.charity)+'<p class="hint">Local test address. Charity identity is unverified.</p>';
+    html+=kv('Charity label',esc(policy.name||'Unspecified'))+recipient('Destination',policy.charity!)+'<p class="hint">Local test address. Charity identity is unverified.</p>';
   }else if(policy.mode==='split'){
-    for(const item of policy.shares)html+=recipient((item.bps/100)+'% share',item.address);
+    for(const item of policy.shares!)html+=recipient((item.bps/100)+'% share',item.address);
   }else if(policy.mode==='holders'){
     html+=kv('Holding period','Two epoch snapshots')+kv('Awaiting distribution',cash(t.feeVault)+' OTH');
     if(t.lastPayout)html+=kv('Last distribution',cash(t.lastPayout.total)+' OTH · Block #'+t.lastPayout.height);
@@ -92,12 +92,12 @@ export function routingFields(){
   <div data-routebox="holders" class="routebox"><h3>${icon('users',17)} Automatic holder rewards</h3><p>Every 10 blocks, the ledger compares each wallet’s last two balances and uses the lower one. The first snapshot starts eligibility. The next can pay out in proportion to qualifying holdings. Pool tokens do not count. Leftover units stay in the vault.</p></div>
   <p class="hint"><strong id="feeExample"></strong> Fees apply to swaps and filled limit orders. Direct transfers stay free. Pool swaps also charge 0.30% of the pool input.</p>`;
 }
-export function displayPolicy(el,v,f){
+export function displayPolicy(el: (selector:string)=>HTMLElement,v: M.Fields,f: HTMLFormElement){
   const on=v.schedule!=='off',tiered=v.schedule==='tiered';
-  function show(box,enabled){
+  function show(box: string,enabled: boolean){
     const node=el(box);
     node.hidden=!enabled;
-    node.querySelectorAll('input,button,select,textarea').forEach(c=>{
+    node.querySelectorAll<HTMLInputElement>('input,button,select,textarea').forEach(c=>{
       c.disabled=!enabled;
     });
   }
@@ -109,13 +109,13 @@ export function displayPolicy(el,v,f){
   const display=tiered&&launch?pct(creatorFeeMilliPct({tiered:true,oth,token,supply})):tiered?'Tiered':rate+'%';
   el('#showRate').textContent=on?display:'Off';
   el('#showMode').textContent=on?mode:'No fee';
-  el('#feeExample').textContent=on?(tiered?(launch?'Opening rate '+display+'. ':'0.05–0.95 OTH per 100 OTH traded. '):f.elements.creatorRate.validity.valid?rate+' OTH per 100 OTH traded. ':'Choose 0.01–5%. ')+mode+'. ':'No creator charges. ';
-  for(const b of f.querySelectorAll('[data-pct]'))b.setAttribute('aria-pressed',String(Number(b.dataset.pct)===rate));
+  el('#feeExample').textContent=on?(tiered?(launch?'Opening rate '+display+'. ':'0.05–0.95 OTH per 100 OTH traded. '):f.querySelector<HTMLInputElement>('[name=creatorRate]')!.validity.valid?rate+' OTH per 100 OTH traded. ':'Choose 0.01–5%. ')+mode+'. ':'No creator charges. ';
+  for(const b of f.querySelectorAll<HTMLElement>('[data-pct]'))b.setAttribute('aria-pressed',String(Number(b.dataset.pct)===rate));
 }
-export function signedPolicy(v,from){
+export function signedPolicy(v: M.Fields,from: string){
   if(v.schedule==='off')return {creatorFeeBps:0};
   const feePolicy:M.FeeDraft={mode:v.mode};
-  const config=v.schedule==='tiered'?{tiered:true}:{creatorFeeBps:Math.round(Number(v.creatorRate)*100)};
+  const config=v.schedule==='tiered'?{tiered:true as const}:{creatorFeeBps:Math.round(Number(v.creatorRate)*100)};
   if(!config.tiered && !(config.creatorFeeBps>=1&&config.creatorFeeBps<=500&&config.creatorFeeBps/100===Number(v.creatorRate)))throw Error('Use 0.01–5% with up to two decimals.');
   if(v.mode==='charity'){
     if(!validAddress(v.charity.trim())||from===v.charity.trim())throw Error('Enter a different, valid OTH charity wallet.');

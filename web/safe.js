@@ -7,7 +7,7 @@ export function stopSafe() {
   dispose?.();
   dispose = undefined;
 }
-const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g,c=>({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
 })[c]);
 const passwordField = (name,title) => `<label>${title}<input name="${name}" required
@@ -98,7 +98,7 @@ export function mountSafe({state,from,signer,live,rpc,units,validAddress,downloa
   const keyForm = find(root, '#safeKeyForm', HTMLFormElement);
   const transfer = find(root, '#safeTransferForm', HTMLFormElement);
   if (!signer || !keyForm || !transfer) return;
-  const get = selector => root.querySelector(selector);
+  const get = (selector) => root.querySelector(selector);
   const status = (form,msg,bad=false) => {
     const el = form.querySelector('.safestatus');
     el.textContent = msg;
@@ -124,7 +124,8 @@ export function mountSafe({state,from,signer,live,rpc,units,validAddress,downloa
         worker.terminate();
         cancel = undefined;
         if (error) reject(error);
-        else resolve(value);
+        else if(value) resolve(value);
+        else reject(Error('Empty response from backup worker.'));
       }
       cancel = () => end(Error('Operation canceled.'));
       worker.onerror = event => {
@@ -162,7 +163,7 @@ export function mountSafe({state,from,signer,live,rpc,units,validAddress,downloa
         current();
         await callback();
       } catch(error) {
-        if (!disposed && form.isConnected) status(form,error.message,true);
+        if (!disposed && form.isConnected) status(form,(error instanceof Error ? error.message : String(error)),true);
       } finally {
         for (const field of form.querySelectorAll('input[type=password]')) field.value = '';
         button.disabled = false;
@@ -178,6 +179,7 @@ export function mountSafe({state,from,signer,live,rpc,units,validAddress,downloa
     status(keyForm,'Generating an independent key and encrypting its backup…');
     const {backup} = await workerJob({op:'create',password,network,owner:from});
     current();
+    if(!backup) throw Error('The worker returned no encrypted backup.');
     generatedKey = backup.key;
     downloadJson('Orethium-safe-'+backup.key.slice(0,12)+'.json',backup);
     backupInput.value = '';
@@ -208,7 +210,7 @@ export function mountSafe({state,from,signer,live,rpc,units,validAddress,downloa
         const s = current().safes?.[el.dataset.safewithdraw];
         if (!s || s.owner !== from || !s.balance) throw Error('Choose an active vault for this account.');
         if (!cancel) configure(s);
-      } catch (error) {notify(error.message,true);}
+      } catch (error) {notify((error instanceof Error ? error.message : String(error)),true);}
     };
   });
   get('#safeReset').onclick=()=>{if (!cancel) configure(null);};
