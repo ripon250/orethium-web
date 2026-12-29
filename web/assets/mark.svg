@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+ <defs>
+ <linearGradient id="ring" x1="5" y1="12" x2="53" y2="56" gradientUnits="userSpaceOnUse">
+ <stop stop-color="#c5fff8"/><stop offset=".25" stop-color="#48ffda"/><stop offset=".5" stop-color="#3bbdff"/><stop offset=".74" stop-color="#a489ff"/><stop offset="1" stop-color="#ff70d6"/>
+ </linearGradient>
+ <linearGradient id="tail" x1="8" y1="40" x2="55" y2="20" gradientUnits="userSpaceOnUse">
+ <stop stop-color="#a4fffc"/><stop offset=".42" stop-color="#72d2ff"/><stop offset=".78" stop-color="#f4b8ff"/><stop offset="1" stop-color="#fff"/>
+ </linearGradient>
+ </defs>
+ <path fill="url(#ring)" fill-rule="evenodd" d="M52 13C61 24 54 43 41 53S12 64 6 51C-2 35 14 10 32 6Q45 3 52 13ZM42 18C35 12 22 22 17 32C10 45 17 53 28 48C41 42 50 24 42 18Z"/>
+ <path fill="#d9fff7" opacity=".6" d="M5 44C4 22 25 3 42 6C25 5 9 25 5 44Z"/>
+ <path fill="#844ffc" opacity=".72" d="M15 46C19 56 40 50 47 28C42 42 22 56 15 46Z"/>
+ <path fill="#15142b" d="M2 43C18 43 40 33 53 21L57 28C40 41 17 49 4 49Z"/>
+ <path fill="url(#tail)" d="M1 41C20 42 45 28 61 13C54 28 22 47 1 46Z"/>
+ <path fill="#fff" stroke="#1b1734" stroke-width="1.75" d="M51 1Q52 12 62 13Q52 15 51 25Q49 15 39 13Q49 12 51 1Z"/>
+</svg>

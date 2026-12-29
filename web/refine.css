@@ -1,0 +1,269 @@
+/* App navigation and instructions. Keep the landing illustration independent. */
+.inner {
+  --line-tint:color-mix(in srgb,var(--glow) 24%,#27344c);
+  --glass-tint:color-mix(in srgb,var(--glow) 7%,#13223b);
+}
+body .inner :is(.panel,.notice,.deskbar,.booknav,.v-scope,.oth-next-guide,.ex-root) a:is(.textlink,.ex-go):not(.iconbtn),
+body .foot a.textlink:not(.iconbtn) {
+  --link-tone:color-mix(in srgb,var(--glow) 69%,white);
+  padding:8px 11px;min-height:36px;line-height:1.35;letter-spacing:.02em;
+  color:var(--link-tone);border-radius:10px;
+  border-color:color-mix(in srgb,var(--link-tone) 28%,#283550);
+  background:linear-gradient(114deg,color-mix(in srgb,var(--link-tone) 12%,#15243c),#15213c);
+  box-shadow:inset 0 1px #ffffff10,0 4px 12px #02091c29;
+  text-decoration:none;
+}
+body .inner :is(.panel,.notice,.deskbar,.booknav,.v-scope,.oth-next-guide,.ex-root) a:is(.textlink,.ex-go):not(.iconbtn):hover,
+body .foot a.textlink:not(.iconbtn):hover {
+  border-color:var(--link-tone);color:#fff;
+  box-shadow:inset 0 1px #ffffff20,0 0 15px #62ebff18;
+}
+body .inner :is(.panel,.deskbar,.notice,.oth-next-guide) a.textlink:not(.iconbtn) svg {
+  color:var(--link-tone);flex:none;
+}
+body .inner .related.oth-next-guide a.textlink:not(.iconbtn) {
+  --link-tone:#91f4e3;padding:9px 13px;gap:14px;border-radius:10px;
+}
+/* Independent readers serve the Explorer without app routes. */
+body .inner .related.oth-next-guide:not(:has(a[href])) {display:none}
+#header .top:has(>.brand[href="/explorer"]) .right .badge {
+  display:inline-flex;gap:6px;white-space:nowrap;font-size:11px;padding-inline:9px
+}
+body .inner .notice:has(>span+a[href="/wallet"]) {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;
+}
+body .inner .notice>span { min-width:0;overflow-wrap:anywhere }
+body .inner .notice>a.textlink[href="/wallet"]:not(.iconbtn) { --link-tone:#ffe0a4 }
+body .inner .tabs { row-gap:5px }
+body .inner .tabs a { min-height:38px;line-height:1.34 }
+body .inner .tabs a.active { border-color:#6de6d433;box-shadow:inset 0 0 0 1px #79e8d640 }
+body .inner .actions.controls {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;
+}
+body .inner .actions.controls>a.btn {
+  min-width:0;min-height:44px;justify-content:space-between;text-align:left;gap:8px;padding:10px 14px;
+}
+body .inner .actions.controls>a.btn svg { flex:none }
+body .inner .actions.controls>a.btn:is(
+  body[data-route="security"] a[href="/security"],body[data-route="multisig"] a[href="/multisig"],
+  body[data-route="keys"] a[href="/keys"],body[data-route="sponsors"] a[href="/sponsors"]) {
+  background:linear-gradient(117deg,#2c4163,#2b294d);color:#f4ebff;border-color:#b2aae09c;
+  box-shadow:inset 3px 0 #c4b0f7,inset 0 1px #ffffff1a;
+}
+/* Align narrative notes with the form they explain, leaving raw values selectable. */
+body .inner :is(.panel,.article) :is(p.hint,.arttip,.tip,.commitnote):not(:empty) {
+  background:linear-gradient(112deg,var(--glass-tint),#101e35);
+  border:1px solid var(--line-tint);border-radius:12px;box-shadow:inset 3px 0 var(--glow);
+  padding:14px 16px;color:#d8e6f7;line-height:1.68;font-weight:400;overflow-wrap:anywhere;
+}
+body .inner :is(.hint.instruction,.tip,.commitnote)>svg {
+  flex:none;width:19px;height:19px;color:var(--glow);margin-top:1px
+}
+body .inner :is(.panel,.article) .tip p {font-size:12.5px;color:#d6e6f7;line-height:1.75}
+body .inner .panel .commitnote:not(:empty) {
+  --glow:#ffd685;background:linear-gradient(108deg,#3a2c2c,#232339);
+  border-color:#9b775d7d;color:#ffe8c7;
+}
+body:not([data-route="wallet"]) .inner .panel:not(.article,.md-record,.md-checks,.ex-card)>p:not([class],:empty),
+body .inner :is(.phase>p,.ex-root>.ex-caption,.v-scope,.cm-note,.ac-placeholder>p,.rigleft>p.hint,.safelocked>p,.routebox>p,.emission-note,#identity-check>p:not([class])):not(:empty) {
+  margin-block:13px;padding:5px 0 5px 15px;
+  background:linear-gradient(var(--glow),color-mix(in srgb,var(--glow) 15%,transparent)) left top / 2px 100% no-repeat;
+  color:#ccdbee;font-weight:400;font-size:13px;line-height:1.72;letter-spacing:.01em;text-wrap:pretty;overflow-wrap:anywhere;
+}
+body .inner .ex-root>.ex-caption {margin:0;max-width:100ch}
+body .inner .panel>.rowtitle+p:not([class]) {margin-top:0}
+body .inner .panel>p+.actions {margin-top:16px}
+body .inner .empty {border:1px dashed #829ed237;padding:26px 14px}
+body .inner .empty h3 {font-size:16px}
+body .inner .empty p {max-width:46ch;margin-inline:auto;text-wrap:balance}
+body .inner .empty .textlink>svg {margin:0}
+body .inner .roadrows {gap:8px 13px;padding-block:2px 20px}
+body .inner .roadrows a {
+  border:1px solid #374868;border-radius:11px;background:linear-gradient(116deg,#1c2c48,#141c35);
+  padding:11px 13px;color:#e6ecff;line-height:1.45
+}
+.inner .roadrows em {padding:4px 7px;border-radius:7px;background:#60e4d512;color:#8bf0da}
+.inner .roadrows em.scope {background:#ffd07014;color:#ffdc97}
+body .inner .roadrows a:hover {color:#fff;border-color:#79dad4;background:#1d3652}
+.inner .progress>a {border-radius:15px;background:linear-gradient(135deg,#1b2947,#171d36);border-color:#445679}
+.inner .progress h3 {color:#f2f5ff;line-height:1.45}
+.inner .progress p {color:#bfcee6;line-height:1.63;text-wrap:pretty}
+/* Small record links still need a comfortable hit area. */
+body .inner .kv a.mono,
+body .inner .ex-root a.ex-link:not(.ex-go):not(.ex-stat *) {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;max-width:100%;
+  min-width:30px;min-height:28px;padding:3px 7px;border-radius:7px;
+  color:#94eafa;border:1px solid #6acdd22e;background:#49bbd311;
+  line-height:1.4;overflow-wrap:anywhere;text-decoration:none;
+}
+body .inner .kv a.mono:hover,
+body .inner .ex-root a.ex-link:not(.ex-go):not(.ex-stat *):hover {color:#ffdf9c;background:#ffcb7515;border-color:#ffcc7866}
+body .inner .pair>button.iconbtn {
+  border-radius:7px;min-width:27px;min-height:27px;
+  border:1px solid #617ca954;background:#5b8db518;color:#a8cdec
+}
+body .inner .pair>button.iconbtn:hover {color:#9ff9e8;border-color:#67ded6}
+body .inner .ex-root .ex-nav:not(.ex-sub) {gap:6px;padding-bottom:15px}
+body .inner .ex-root .ex-nav a:not([aria-current]) {border-color:#647dab45;background:#24345466}
+body .inner .ex-root .ex-nav a:hover {border-color:#71dace;color:#fff}
+body .inner .ex-root .ex-nav a[aria-current] {background:linear-gradient(110deg,#1a4652,#163146);border-color:#5ed6c587;color:#affef0}
+.inner .ex-root .ex-search:hover,.inner .ex-root .ex-query:hover {border-color:#6890be}
+.inner .ex-root .ex-search:focus-within,.inner .ex-root .ex-query:focus-within {border-color:#77efde;box-shadow:0 0 0 3px #70f7dc16}
+.inner .ex-event,.inner .ex-asset,.inner .ex-snapshot {overflow-wrap:anywhere}
+body .inner .ex-snapshot .ex-asset {min-width:0;flex-shrink:1}
+body .inner .ex-root .ex-table td {overflow-wrap:anywhere}
+.inner .ex-root .ex-apply,.inner .ex-root .ex-plain,.inner .ex-root .ex-page {min-height:38px}
+/* Browsable, keyboard-accessible lists shared by issuance, launch and exchange. */
+.market-index {display:grid;gap:9px;grid-template-columns:minmax(0,1fr)}
+.market-index [hidden] {display:none}
+body .inner label.market-search {
+  display:flex;align-items:center;gap:10px;
+  margin:0 0 5px;padding:0 13px;min-height:45px;background:#0c152c;
+  border:1px solid #445775;border-radius:11px;cursor:text
+}
+.market-search:focus-within {outline:2px solid var(--glow);outline-offset:1px}
+.market-search>svg {flex:none;color:var(--glow)}
+body .inner .panel .market-search input[type=search]:not(:disabled),
+body .inner .panel .market-search input[type=search]:focus {
+  appearance:none;outline:none;box-shadow:none;border:0;min-width:0;min-height:42px;
+  height:auto;flex:1;width:100%;padding:0;margin:0;background:transparent;font-size:13px;
+}
+.market-search output {padding:3px 7px;background:#7ba8dc1e;color:#bfdcfa;border-radius:6px;font-size:11px}
+.market-entry {
+  padding:0;border:1px solid #384866;border-radius:13px;
+  box-shadow:inset 0 1px #ffffff08;background:linear-gradient(115deg,#192745,#121c34);
+}
+.market-entry>summary {
+  display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,auto) auto;align-items:center;
+  gap:11px;min-height:65px;padding:11px 14px;line-height:1.4;cursor:pointer;list-style:none;
+  border-radius:inherit;
+}
+.market-entry>summary::-webkit-details-marker {display:none}
+.market-entry>summary>.assetmark {height:36px;width:36px;box-shadow:none;font-size:12px}
+.market-name,.market-size {min-width:0;display:grid;gap:3px}
+.market-entry summary small {font-size:11px;color:#afc3e2;overflow-wrap:anywhere}
+.market-entry summary b {color:#f4f8ff;font-size:14px;font-weight:500;overflow-wrap:anywhere}
+.market-size {text-align:right;max-width:18ch;font-variant-numeric:tabular-nums}
+.market-size b {font-size:13px;color:var(--glow)}
+.market-entry>summary>svg {color:#93bddc}
+.market-entry:hover,.market-entry[open] {border-color:var(--line-tint);box-shadow:inset 0 1px #ffffff0e}
+.market-entry>summary:hover,.market-entry[open]>summary {
+  background:linear-gradient(110deg,var(--glass-tint),#213051)
+}
+.market-entry[open]>summary {border-radius:13px 13px 0 0}
+.market-entry[open]>summary>svg {color:var(--glow);transform:rotate(180deg)}
+.market-body {padding:4px 16px 15px;border-top:1px solid var(--line-tint)}
+.market-body .tokenbio {padding:0}
+.market-body .tokenbio:not(:has(.profilebanner)) .assetline {display:none}
+.market-body .profilebanner {margin-top:11px}
+.market-body .kv {padding-block:10px}
+.market-body .tokenbio>p {white-space:pre-wrap;overflow-wrap:anywhere;color:#cad7ed}
+.market-links {display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}
+.market-links>a.receiptlink {margin-inline:0}
+body .inner .createlab [data-bands] {padding:5px 12px}
+body .inner .createlab [data-bands] summary {min-height:40px}
+body .inner .submitrow [data-resetdraft] {
+  border:1px solid #526389;background:#1b2a45;color:#dae5ff;border-radius:10px;
+  padding:9px 14px;min-height:39px
+}
+body .inner .submitrow [data-resetdraft]:hover {border-color:#ffb0a2;color:#ffc1b9;background:#432737}
+/* Article navigation, technical terms and code blocks keep their source text intact. */
+.docs .guide-copy p,.docs .tip p,.docs .doc-lead,.docs .article h2,.docs .chapter h3 {overflow-wrap:anywhere}
+body .inner .docs .article .doc-lead {
+  padding:4px 0 4px 15px;border-left:2px solid #70e9d3;line-height:1.72
+}
+body .inner .docs .chapters button.textlink:not(.iconbtn) {
+  border-color:#426585;min-height:37px;--link-tone:#c1e0ff
+}
+body .inner .docs .chapters button.textlink:not(.iconbtn):hover {
+  border-color:#88f6df;--link-tone:#9bf4e3
+}
+body .inner .docs .chapter .example pre:focus-visible {outline:2px inset #76f0de;outline-offset:-3px}
+body .inner .docs .chapter .example pre {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.68}
+body .inner .docs .chapter .example code {white-space:inherit;word-break:normal;overflow-wrap:anywhere}
+body .inner .docs .chapter :is(.example pre,.specsheet) {scrollbar-width:thin;scrollbar-color:#51648b #111b32}
+body .inner .docs .chapter .specsheet :is(th,td) {line-height:1.55}
+body .inner .docs .booknav a.textlink:not(.iconbtn) {min-height:43px;padding:10px 14px;text-wrap:pretty}
+@media(max-width:920px) {
+  body .inner .actions.controls>a.btn {padding-inline:10px;font-size:11px}
+  body .inner .studiohead {flex-wrap:wrap;gap:9px}
+  body .inner .studiohead .tabs {flex:auto}
+  body .inner .studiohead .tabs a {flex:1 0 auto}
+}
+@media(max-width:760px) {
+  body .inner .actions.controls {grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  body .inner .studiohead {display:grid;grid-template-columns:minmax(0,1fr)}
+  body .inner .studiohead>a.textlink:not(.iconbtn) {justify-self:end}
+  body .inner .tabs,body .inner .studiohead .tabs {
+    width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px
+  }
+  body .inner .tabs:has(>a:nth-child(3):last-child) {grid-template-columns:repeat(3,minmax(0,1fr))}
+  body .inner .tabs>a,body .inner .studiohead .tabs>a {
+    width:auto;min-height:38px;padding:8px 5px;font-size:11.5px;text-align:center;text-wrap:balance
+  }
+  .inner .market-entry>summary {padding:10px 11px;gap:9px}
+  .inner .market-body {padding-inline:11px}
+  .inner .market-entry>summary>.assetmark {width:31px;height:31px}
+  .inner .market-entry summary b {font-size:12.5px}
+  .inner .market-entry summary small {font-size:10.5px}
+  .inner .market-entry .market-size {max-width:14ch}
+  .inner .market-search input[type=search]::placeholder {font-size:11.5px}
+  body .inner :is(.panel,.article) :is(p.hint,.arttip,.tip,.commitnote):not(:empty) {padding:12px 13px;font-size:12px}
+  body .inner :is(.panel,.article) .tip p {font-size:12px}
+  body .inner .notice:has(>span+a[href="/wallet"]) {padding:11px 12px;gap:9px;font-size:11.5px}
+  body .inner .notice:has(>span+a[href="/wallet"])>a.textlink:not(.iconbtn) {padding-inline:9px;gap:5px;font-size:11px}
+  body .inner .notice:has(>span+a[href="/wallet"])>svg {width:31px;height:31px}
+  body .inner .roadrows a {padding:9px 10px;gap:7px}
+  body .inner .roadrows em {padding:4px 5px}
+  body .inner .ex-root .ex-nav a {flex:1 0 auto;min-height:37px;font-size:11.5px;padding:7px 8px}
+  body .inner .ex-root .ex-nav:not(.ex-sub) {padding-bottom:12px;gap:5px}
+  body .inner :is(.ex-tools,.ex-pager) .ex-choice {justify-content:space-between;flex:1 0 auto}
+  body .inner .ex-root .ex-tools .ex-choice select {flex:auto;max-width:none}
+  body .inner .ex-root .ex-pager .ex-choice {flex:none}
+  body .inner .ex-root .ex-tools .ex-query {flex-basis:100%;min-height:42px}
+  body .inner .ex-root .ex-tools .ex-apply {flex:1 0 auto;justify-content:center}
+  body .inner .ex-root .ex-actions {gap:8px}
+  body .inner .ex-root .ex-star {width:36px;min-height:36px}
+  body .inner .ex-root .ex-record .kv {gap:8px}
+  body .inner .pair>button.iconbtn {min-height:30px;min-width:30px}
+  body .inner .docs .booknav {display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+  body .inner .docs .booknav a.textlink:not(.iconbtn) {width:100%;max-width:100%;margin:0;justify-content:start}
+  body .inner .docs .booknav a.textlink:last-child:not(.iconbtn) {justify-content:end;text-align:right}
+  body .inner .docs .chapters button.textlink:not(.iconbtn) {width:100%;min-height:40px}
+  body .inner .docs .chapter .example pre {padding:13px;font-size:12px}
+  body .inner .docs .chapter .specsheet table:has(th:nth-child(3)) {min-width:0}
+  body .inner .docs .chapter .specsheet :is(th,td) {padding:9px 7px;min-width:0}
+  body .inner .docs .chapter .specsheet td:first-child {width:34%}
+  body .inner .docs .chapter .specsheet tr:has(td:nth-child(3)) td:first-child {width:auto}
+  body .inner .related.oth-next-guide {row-gap:12px}
+  body .inner .related.oth-next-guide a.textlink:not(.iconbtn) {width:100%;min-height:41px;margin:0}
+  body .foot a.textlink:not(.iconbtn) {padding:7px;font-size:11px;min-height:36px;gap:5px}
+  .inner :where(button,a,summary,input,select,textarea) {scroll-margin-block-end:90px}
+  .inner .bondtable {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;overflow:visible}
+  .inner .bondrow:first-child {display:none}
+  .inner .bondrow:not(:first-child) {
+    grid-template-columns:minmax(0,1fr);min-width:0;gap:8px;padding:13px;
+    border:1px solid var(--line-tint);border-radius:12px;background:linear-gradient(125deg,var(--glass-tint),#121d37);
+  }
+  .inner .bondrow>span[data-label] {
+    display:grid;gap:1px;min-width:0;overflow-wrap:anywhere;text-align:left;
+    line-height:1.4;font-size:12.5px;font-variant-numeric:tabular-nums
+  }
+  .inner .bondrow>span[data-label]::before {content:attr(data-label);color:#aec3df;font-size:11px}
+}
+@media(max-width:380px) {
+  body .inner .actions.controls>a.btn {font-size:10px;gap:5px;padding:8px 9px}
+  body .inner .actions.controls>a.btn svg {height:14px;width:14px}
+  .inner .market-entry>summary {gap:6px;grid-template-columns:auto minmax(0,1fr) auto}
+  .inner .market-entry>summary>svg {grid-column:3;grid-row:1/3}
+  .inner .market-entry>summary>.assetmark {grid-column:1;grid-row:1/3}
+  .inner .market-entry .market-size {display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 6px;max-width:none;text-align:left}
+  .inner .market-entry .market-size b {font-size:11.5px}
+  .inner .market-search input[type=search]::placeholder {font-size:10px}
+  body .inner .notice:has(>span+a[href="/wallet"]) {gap:7px}
+  body .inner .notice:has(>span+a[href="/wallet"])>a.textlink:not(.iconbtn) svg {display:none}
+  body .inner .ex-root .ex-nav a {font-size:11px;min-height:34px}
+  body .inner .roadrows a {gap:6px;padding-inline:8px}
+  body .inner .roadrows em {overflow-wrap:anywhere}
+  body .foot a.textlink:not(.iconbtn) svg {display:none}
+}

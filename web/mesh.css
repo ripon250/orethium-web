@@ -1,0 +1,531 @@
+/* Local mesh & ecosystem v3 */
+.newrail {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0 25px;
+}
+.newrail a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #dbd8f4;
+  border-radius: 10px;
+  border: 1px solid #39344e;
+  padding: 13px 14px;
+  background: linear-gradient(128deg, #221e3a, #151526);
+  font-size: 12px;
+  font-weight: 500;
+}
+.newrail a svg:first-child {
+  color: var(--green);
+}
+.newrail a svg:last-child {
+  margin-left: auto;
+  color: var(--accent);
+}
+.newrail a:nth-child(2) svg:first-child {
+  color: #dcff74;
+}
+.newrail a:nth-child(3) svg:first-child {
+  color: #ff8ccb;
+}
+.newrail a:nth-child(4) svg:first-child {
+  color: #ffba8a;
+}
+.newrail a:hover {
+  background: #292448;
+  border-color: #936fe8;
+}
+.meshcard {
+  display: grid;
+  grid-template-columns: 1fr 1.12fr;
+  align-items: center;
+  gap: 30px;
+  border: 1px solid #4c416c;
+  border-radius: 18px;
+  margin: 24px 0 22px;
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(52% 118% at 21% 47%, #51298773, transparent),
+    linear-gradient(118deg, #151932, #101324 73%, #1c1d34);
+}
+.meshcard:before {
+  position: absolute;
+  inset: 0 44% 0 0;
+  background: radial-gradient(circle, #b187ed4a 1px, transparent 1px) center/18px 18px;
+  mask-image: linear-gradient(90deg, black, transparent);
+  content: '';
+  z-index: -1;
+}
+.meshvisual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 18px;
+}
+.meshmap {
+  width: 100%;
+  max-width: 450px;
+  overflow: visible;
+}
+.meshmap path {
+  fill: none;
+  stroke: #7767c9;
+  stroke-width: 1.35;
+}
+.meshmap .wireoff path {
+  stroke: #4b4866;
+  stroke-dasharray: 4 5;
+}
+.meshmap path.moving {
+  stroke: #88f8ff;
+  stroke-width: 2.7;
+  stroke-dasharray: 12 188;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px #67dfff);
+  animation: mesh 2.4s linear infinite;
+}
+.meshmap g:nth-child(2n) path.moving {
+  stroke: #efafff;
+  animation-duration: 3.6s;
+  animation-direction: reverse;
+}
+.meshmap g:nth-child(3n) path.moving {
+  animation-delay: -1.4s;
+}
+.meshmap .endpoint {
+  color: var(--green);
+}
+.meshmap .inactive {
+  color: #ff7baa;
+}
+.meshmap .captain {
+  color: var(--volt);
+}
+.meshmap circle {
+  stroke: currentColor;
+  stroke-width: 1.2;
+  fill: #121329;
+}
+.meshmap circle + circle {
+  stroke-width: 0.7;
+  fill: #2a2549;
+  filter: drop-shadow(0 0 6px #d3bbff40);
+}
+.meshmap .captain circle + circle {
+  fill: #343d32;
+  filter: drop-shadow(0 0 7px #ddff646e);
+}
+.meshmap text {
+  fill: #faf9ff;
+  font:
+    500 16px Plex,
+    monospace;
+}
+.meshmap text + text {
+  font:
+    500 10px Plex,
+    monospace;
+  fill: currentColor;
+  letter-spacing: 0.1em;
+}
+@keyframes mesh {
+  to {
+    stroke-dashoffset: -200;
+  }
+}
+.meshinfo {
+  padding: 30px 36px 30px 0;
+}
+.meshinfo h2 {
+  margin: 10px 0;
+  font-size: clamp(24px, 2.2vw, 36px);
+  letter-spacing:-.032em;
+}
+.meshinfo p,
+.phase > p {
+  line-height: 1.65;
+  font-size: 13px;
+  color: #c6c3dd;
+}
+.meshmets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 22px 0 20px;
+}
+.meshmets div {
+  font-size: 11px;
+  color: #bab5d3;
+}
+.meshmets strong,
+.yieldbox strong {
+  color: #65f3dd;
+  display: block;
+  letter-spacing:-.032em;
+  font-size: clamp(23px, 2vw, 31px);
+  margin: 0 0 5px;
+}
+.meshmets div:nth-child(2) strong {
+  color: var(--volt);
+}
+.meshmets div:last-child strong {
+  color: #c8b5ff;
+}
+.meshmets em {
+  font-size: 0.7em;
+  color: #afaacb;
+  font-style: normal;
+}
+.actions.controls {
+  margin: 0 0 18px;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.actions.controls .btn {
+  flex: 1;
+  white-space: nowrap;
+}
+.below {
+  margin-top: 20px;
+}
+.yieldbox {
+  background:
+    radial-gradient(100% 240% at 100% 0, #6c319e77, transparent),
+    linear-gradient(125deg, #1f3d4c, #182435);
+  padding: 21px;
+  border-radius: 14px;
+  border: 1px solid #455375;
+  margin-bottom: 8px;
+}
+.yieldbox small {
+  color: #c1d9e6;
+  font-size: 12px;
+}
+.yieldbox strong {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.yieldbox progress {
+  width: 100%;
+  height: 8px;
+  border-radius: 9px;
+  background: #181435;
+  display: block;
+  margin: 12px 0;
+  overflow: hidden;
+  accent-color: var(--green);
+}
+progress::-webkit-progress-bar {
+  background: #161629;
+}
+progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #9184ff, #69fce2);
+}
+.bondrow {
+  display: grid;
+  grid-template-columns: 0.45fr repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 15px 4px;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #383450;
+}
+.bondrow > :not(:first-child) {
+  text-align: right;
+}
+.bondrow:first-child {
+  font-size: 11px;
+  color: #c6bbdf;
+}
+.bondrow b {
+  color: var(--green);
+}
+.bondrow:last-child {
+  border: none;
+}
+.bondtable {
+  overflow: auto;
+}
+.bondrow {
+  min-width: 565px;
+}
+.below .hint {
+  line-height: 1.65;
+}
+[name='members'],
+[name='recipient'],
+[name='from'],
+[name='beneficiary'],
+[name='signed'],
+[name='code'],
+[name='wasm'],
+[name='reference'] {
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+.inspect {
+  margin-top: 18px;
+}
+.inspect summary {
+  cursor: pointer;
+  color: var(--green);
+  font-size: 12px;
+}
+.phase {
+  background: linear-gradient(130deg, #201c36, #171629);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 0 22px;
+  margin-top: 12px;
+}
+.phase[open] {
+  border-color: #665390;
+}
+.phase summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  list-style: none;
+  padding: 20px 0;
+}
+.phase summary h2 {
+  font-size: clamp(15px, 1.5vw, 20px);
+  line-height: 1.28;
+}
+.phase summary small {
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--green);
+}
+.phase summary svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.phase[open] summary svg {
+  transform: rotate(180deg);
+}
+.phase > p {
+  margin-bottom: 16px;
+  max-width: 85ch;
+}
+.pnum {
+  font-size: 13px;
+  font-weight: 500;
+  min-width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: #d9c5ff;
+  border: 1px solid #6b5391;
+  background: #372958;
+}
+.roadrows {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 28px;
+  padding-bottom: 14px;
+}
+.roadrows a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 47px;
+  border-top: 1px solid #383453;
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 10px 0;
+}
+.roadrows a:hover {
+  color: var(--accent);
+}
+.roadrows svg:first-child,
+.roadrows em {
+  color: var(--green);
+}
+.roadrows em {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.roadrows svg:last-child {
+  color: var(--accent);
+}
+.roadrows em.scope,
+.roadrows a:has(.scope) svg:first-child {
+  color: #ffc27c;
+}
+.roadrows svg {
+  flex-shrink: 0;
+}
+.roadrows span {
+  overflow-wrap: anywhere;
+}
+.notice .pair {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  text-transform: none;
+}
+#orders {
+  min-width: 0;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.58;
+}
+@media (max-width: 1050px) {
+  .newrail a {
+    font-size: 11px;
+    gap: 6px;
+    padding: 12px 10px;
+  }
+  .newrail a svg:last-child {
+    display: none;
+  }
+  .meshcard {
+    gap: 12px;
+  }
+  .meshinfo {
+    padding-right: 22px;
+  }
+}
+@media (max-width: 840px) {
+  .meshcard {
+    grid-template-columns: 0.88fr 1fr;
+  }
+  .meshvisual {
+    margin: 10px;
+  }
+  .meshinfo p {
+    font-size: 12px;
+  }
+  .newrail a {
+    font-size: 10px;
+  }
+  .newrail a svg {
+    width: 15px;
+  }
+  .roadrows {
+    grid-template-columns: 1fr;
+  }
+  .meshinfo .actions {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 680px) {
+  .meshcard {
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin: 16px 0;
+  }
+  .meshinfo {
+    padding: 12px 18px 20px;
+  }
+  .meshmap {
+    max-width: 325px;
+  }
+  .meshvisual {
+    margin: 19px 12px 8px;
+  }
+  .meshcard:before {
+    inset: 0;
+  }
+  .meshmets {
+    margin: 16px 0;
+  }
+  .meshinfo .actions {
+    gap: 12px;
+  }
+  .meshinfo .textlink {
+    font-size: 11px;
+  }
+  .newrail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    margin-bottom: 15px;
+  }
+  .newrail a {
+    padding: 10px 11px;
+    font-size: 11px;
+  }
+  .newrail a svg:last-child {
+    display: block;
+  }
+  .newrail a:last-child {
+    grid-column: span 2;
+  }
+  .phase {
+    padding: 0 15px;
+    border-radius: 12px;
+  }
+  .phase summary {
+    padding: 15px 0;
+    gap: 9px;
+  }
+  .phase .pnum {
+    min-width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    font-size: 11px;
+  }
+  .phase summary small {
+    font-size: 10px;
+  }
+  .phase > p {
+    font-size: 11px;
+  }
+  .roadrows a {
+    font-size: 11px;
+    gap: 6px;
+  }
+  .roadrows em {
+    font-size: 9px;
+  }
+  .actions.controls .btn {
+    font-size: 10px;
+    padding-inline: 9px;
+  }
+  .below {
+    margin-top: 12px;
+  }
+  .notice .pair {
+    font-size: 11px;
+  }
+}
+@media (max-width: 395px) {
+  .newrail a {
+    font-size: 10px;
+    padding: 10px 8px;
+  }
+  .newrail a svg:last-child {
+    display: none;
+  }
+  .phase summary small {
+    display: none;
+  }
+  .phase summary svg {
+    margin-left: auto;
+  }
+  .roadrows em {
+    white-space: normal;
+    max-width: 68px;
+    text-align: right;
+  }
+  .meshinfo .btn {
+    font-size: 10px;
+  }
+  .meshinfo .actions {
+    gap: 10px;
+  }
+  .meshinfo .textlink {
+    font-size: 10px;
+  }
+}

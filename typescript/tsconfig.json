@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "strict": false,
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "target": "ESNext",
+    "rootDirs": [
+      ".",
+      ".."
+    ],
+    "types": [
+      "node",
+      "@webgpu/types"
+    ],
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "erasableSyntaxOnly": true
+  },
+  "include": [
+    "web/*.ts",
+    "client/*.ts",
+    "wallets/*.ts",
+    "miners/*.ts",
+    "pool/*.ts"
+  ]
+}

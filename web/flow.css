@@ -1,0 +1,259 @@
+/* Local network and payment walkthrough */
+.stellarMesh, .stellarRoute {
+  --mint:#62f4d6;
+  --honey:#ffd37e;
+  --iris:#c3a8ff;
+  --flow-edge:#33405e;
+  --flow-mute:#a7b5d2;
+  --flow-text:#d0daee;
+}
+.meshcard.stellarMesh, .stellarRoute.journey.panel {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  border:1px solid var(--flow-edge);
+  border-radius:22px;
+  background:
+    radial-gradient(60% 140% at 18% 115%, #15354d91,transparent 74%),
+    radial-gradient(64% 100% at 0 0, #30235a77, transparent 74%),
+    linear-gradient(125deg,#0b1021 20%, #101a31 70%,#10142a);
+  box-shadow:inset 0 1px 0 #b1dfff0d;
+}
+.meshcard.stellarMesh {
+  grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);
+  gap:clamp(16px,4vw,70px);
+  margin-block:24px;
+}
+.meshcard.stellarMesh:before {content:none}
+.stellarMesh .meshvisual {
+  position:relative;
+  margin:0;
+  width:100%;
+  align-self:stretch;
+  min-width:0;
+  isolation:isolate;
+}
+.stellarMesh .meshmap {
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  max-width:none;
+  background:
+   radial-gradient(ellipse 36% 35% at 19% 49%,#1ad2ce21, transparent),
+   radial-gradient(ellipse 42% 43% at 80% 49%,#14e7ec16,transparent),
+   radial-gradient(ellipse 42% 50% at 50% 50%,#8f83f121,transparent);
+}
+.stellarMesh .meshGraphic {display:block;width:100%;max-width:685px;overflow:visible}
+.stellarMesh .m-board {mask-image:radial-gradient(ellipse,#000 44%,transparent 76%)}
+.stellarMesh .m-etch {fill:none;stroke:#8cb6ef;opacity:.13}
+.stellarMesh .peerRay {color:var(--mint)}
+.stellarMesh .leadRay {color:var(--honey)}
+.stellarMesh .wireoff {color:#6a7995}
+.stellarMesh .m-track,.stellarMesh .m-trace,.stellarMesh .m-packet,
+.stellarRoute .p-wire,.stellarRoute .p-shine {
+  stroke:currentColor;
+  fill:none;
+  stroke-linecap:round;
+}
+.stellarMesh .m-track {opacity:.12;stroke-width:9}
+.stellarMesh .m-trace {opacity:.87;stroke-width:1.6}
+.stellarMesh .wireoff .m-trace {stroke-dasharray:5 6}
+.stellarMesh .wireoff .m-track {opacity:0}
+.stellarMesh .m-packet {
+  stroke-width:3;
+  stroke:white;
+  stroke-dasharray:14 186;
+  filter:drop-shadow(0 0 4px currentColor);
+  animation:mesh 2.7s linear infinite;
+}
+.stellarMesh g:nth-of-type(2n) .m-packet {animation-direction:reverse;animation-delay:-1.7s}
+.stellarMesh g:nth-of-type(3n) .m-packet {animation-duration:3.1s;animation-delay:-.6s}
+.stellarMesh .meshPeer {color:var(--mint)}
+.stellarMesh .meshPeer.captain {color:var(--honey)}
+.stellarMesh .meshPeer.inactive,.stellarRoute .p-node.inactive {color:#fa94ac}
+.stellarMesh .m-beam {stroke:currentColor;stroke-opacity:.6;stroke-width:1.3;stroke-dasharray:3 3}
+.stellarMesh .m-voltage {fill:white;filter:drop-shadow(0 0 5px currentColor);animation:flow-pulse 2.8s ease-in-out infinite}
+.stellarMesh .m-tag rect {stroke:currentColor;stroke-opacity:.42;fill:#0d172b}
+.stellarMesh .m-tag text {font:500 16px Plex,monospace;fill:#f4f8ff}
+.stellarMesh .m-tag .m-status {font-size:13px;letter-spacing:.03em;fill:currentColor}
+.stellarMesh .meshinfo {padding:clamp(28px,3.4vw,55px) clamp(26px,4vw,66px) clamp(28px,3.4vw,55px) 0}
+.meshCaption, .stellarRoute .maplegend span {
+  display:inline-flex;
+  align-items:center;
+  gap:9px;
+  color:var(--honey);
+  font-size:12px;
+  font-weight:500;
+  letter-spacing:.09em;
+}
+.stellarMesh .meshinfo h2 {
+  font-size:clamp(24px,2.28vw,33px);
+  line-height:1.08;
+  margin:13px 0 15px;
+  color:#f4f6ff;
+  letter-spacing:-.032em;
+}
+.stellarMesh h2 span {color:var(--mint)}
+.stellarMesh .meshinfo p,.stellarRoute .walktext p {
+  line-height:1.65;
+  font-size:clamp(13px,1vw,15px);
+  font-weight:400;
+  color:var(--flow-text);
+  text-wrap:pretty;
+}
+.stellarMesh .meshmets {margin:24px 0 28px;gap:0}
+.stellarMesh .meshmets div {font-size:12px;letter-spacing:.06em;color:var(--flow-mute)}
+.stellarMesh .meshmets div + div {padding-left:clamp(14px,2.2vw,34px);border-left:1px solid #42506b}
+.stellarMesh .meshmets strong {font-size:clamp(21px,1.75vw,26px);line-height:1.08;color:var(--mint);margin:0 0 6px}
+.stellarMesh .meshmets div:nth-child(2) strong {color:var(--honey)}
+.stellarMesh .meshmets div:nth-child(3) strong {color:var(--iris)}
+.stellarMesh .meshmets em {color:var(--flow-mute);font-size:.7em}
+.stellarMesh .meshinfo .actions {display:flex;gap:clamp(11px,1.8vw,28px);flex-wrap:wrap;margin:0}
+.stellarMesh .meshinfo a.btn {
+  background:linear-gradient(115deg,#ffe8ab,#ffca69);
+  border-color:#ffe4a6;color:#161829;
+  border-radius:10px;
+  font-size:13px;
+  font-weight:500;
+  min-height:44px;
+  padding-inline:19px;
+  box-shadow:0 5px 24px #fccf6812;
+}
+.stellarMesh .meshinfo a.btn:hover {color:#121326;background:#fff1bc}
+.stellarMesh .meshinfo a.textlink {color:var(--mint);font-size:13px}
+.stellarIntro {margin:clamp(32px,4vw,56px) 0}
+.stellarIntro .sectionline {margin-bottom:18px;align-items:center}
+.stellarIntro .sectionline h2 {font-size:clamp(20px,1.93vw,28px);letter-spacing:-.032em}
+.stellarRoute.journey.panel {
+  background:
+    radial-gradient(ellipse 35% 65% at 16% 27%,#44297461,transparent),
+    radial-gradient(ellipse 35% 65% at 84% 27%,#0f777139,transparent),
+    linear-gradient(#10172f,#0c1224);
+  padding:clamp(22px,2.5vw,36px) clamp(22px,3vw,46px) 20px;
+}
+.stellarRoute .maplegend span:first-child {color:var(--honey)}
+.stellarRoute .maplegend span + span {color:var(--mint)}
+.stellarRoute.waiting .maplegend span + span {color:#ffabc6}
+.stellarRoute .maplegend span + span:before {
+  content:"";width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor;
+}
+.stellarRoute .p-banner {position:relative;isolation:isolate;margin:0 auto 8px}
+.stellarRoute .p-banner:before {
+  position:absolute;inset:0;content:"";z-index:-1;
+  background:
+    repeating-linear-gradient(26.565deg,#98abf11c 0 1px,transparent 1px 32px),
+    repeating-linear-gradient(-26.565deg,#98abf11c 0 1px,transparent 1px 32px);
+  mask-image:radial-gradient(ellipse,#000 20%,transparent 74%);
+}
+.stellarRoute .paymentArt {display:block;max-width:1100px;width:100%;margin:auto;overflow:visible}
+.stellarRoute .p-wallet,.stellarRoute .connected {color:var(--iris)}
+.stellarRoute .p-block,.stellarRoute .p-received {color:var(--mint)}
+.stellarRoute .p-node {color:var(--honey)}
+.stellarRoute .pendingblock {color:#fc98ba;opacity:.68;filter:grayscale(.85)}
+.stellarRoute .p-node text {fill:currentColor;font-size:16px;letter-spacing:.07em;font-weight:500}
+.stellarRoute .offRoute {color:#72788e}
+.stellarRoute .p-wire {stroke-width:2.3;opacity:.7}
+.stellarRoute .offRoute .p-wire {stroke-dasharray:7 8;opacity:.5}
+.stellarRoute .packet {stroke-width:3;stroke:#ecdfff}
+.stellarRoute .packet.committed {stroke:#a9fffb}
+.stellarRoute .p-shine {stroke:#fff;stroke-width:2;filter:drop-shadow(0 0 5px currentColor)}
+.stellarRoute .p-coin {animation:wallet-coin 3s ease-in-out infinite}
+.stellarRoute[data-step="0"] .p-wallet,
+.stellarRoute[data-step="1"] .p-node:not(.inactive),
+.stellarRoute[data-step="2"] .p-block:not(.pendingblock) {filter:drop-shadow(0 0 14px color-mix(in srgb,currentColor 38%,transparent))}
+.stellarRoute .phasebuttons {gap:12px}
+.stellarRoute [data-phase="0"] {--tone:var(--iris)}
+.stellarRoute [data-phase="1"] {--tone:var(--honey)}
+.stellarRoute [data-phase="2"] {--tone:var(--mint)}
+.stellarRoute .phasebuttons button {
+  gap:13px;
+  padding:16px 18px;
+  justify-content:flex-start;
+  background:#111b32;
+  color:#c3cce0;
+  font-size:clamp(13px,1.12vw,16px);
+  border-color:#31405e;
+}
+.stellarRoute .phasebuttons button svg {margin-left:auto;color:var(--tone)}
+.stellarRoute .phasebuttons button b {
+  color:var(--tone);
+  font-size:.88em;
+  font-variant-numeric:tabular-nums;
+  border-right:1px solid #495573;
+  padding-right:12px;
+}
+.stellarRoute .phasebuttons button:is(:hover,[aria-pressed="true"]) {
+  border-color:var(--tone);
+  background:linear-gradient(120deg,color-mix(in srgb,var(--tone) 23%,#10182e),#10182e);
+  color:white;
+}
+.stellarRoute .walktext {padding:23px 0}
+.stellarRoute .walktext p {max-width:87ch}
+.stellarRoute .walktext .textlink {color:var(--iris)}
+.stellarRoute .walkfoot {border-color:var(--flow-edge);padding-top:16px}
+.stellarRoute .walkfoot,.stellarRoute .walkfoot button {font-size:12px}
+.stellarRoute .walkfoot button {color:var(--mint)}
+@keyframes flow-pulse {50% {opacity:.45;transform:translateY(8px)}}
+@keyframes wallet-coin {50% {transform:translateY(-7px)}}
+@media(max-width:975px) {
+  .meshcard.stellarMesh {grid-template-columns:minmax(0,.97fr) minmax(0,1fr);gap:8px}
+  .stellarMesh .meshinfo {padding:28px 18px 28px 0}
+  .stellarMesh .meshmets div + div {padding-left:12px}
+  .stellarMesh .meshinfo .actions {gap:13px}
+  .stellarMesh .meshinfo a.btn {font-size:12px;padding-inline:13px}
+  .stellarMesh .meshinfo a.textlink {font-size:12px}
+  .stellarRoute .phasebuttons button {padding:14px 10px;gap:8px}
+  .stellarRoute .phasebuttons button svg {display:none}
+}
+@media(max-width:780px) {
+  .meshcard.stellarMesh {grid-template-columns:1fr;gap:0}
+  .stellarMesh .meshvisual {max-width:525px;margin:8px auto 0}
+  .stellarMesh .meshinfo {padding:8px 22px 23px}
+  .stellarMesh .meshinfo h2 {margin:9px 0 11px}
+  .stellarMesh .meshmets {margin:19px 0 22px}
+  .stellarRoute .maplegend span {font-size:10px;letter-spacing:.025em;gap:6px}
+  .stellarRoute .walktext > div:not([hidden]) {flex-wrap:wrap}
+  .stellarRoute .phasebuttons button {flex-direction:column;justify-content:flex-start;align-items:center;gap:6px;font-size:12px}
+  .stellarRoute .phasebuttons button b {padding:0;border:0;font-size:13px}
+  .stellarRoute .p-node text {font-size:21px}
+  .stellarRoute .p-banner {margin:12px -15px 18px}
+  .stellarRoute .packet {stroke-width:2.1}
+}
+@media(max-width:560px) {
+  .stellarMesh .m-tag {transform:scale(1.27)}
+  .stellarMesh .m-tag .m-status {font-size:14px;letter-spacing:0}
+  .stellarMesh .m-tag text:first-of-type {font-size:15px}
+  .stellarIntro .sectionline h2 {font-size:22px;max-width:13ch}
+  .stellarIntro .sectionline {display:flex;flex-direction:row;gap:8px;align-items:center}
+  .stellarIntro .sectionline a {font-size:11px;flex-shrink:0}
+  .stellarRoute.journey.panel {padding:17px 14px}
+  .stellarRoute .maplegend {gap:5px}
+  .stellarRoute .maplegend span {font-size:10px;letter-spacing:0}
+  .stellarRoute .phasebuttons {gap:6px}
+  .stellarRoute .phasebuttons button {font-size:11px;line-height:1.35;padding:10px 4px;text-wrap:balance}
+  .stellarRoute .walktext {padding:15px 0}
+  .stellarRoute .walktext p,.stellarMesh .meshinfo p {font-size:12px}
+  .stellarRoute .walkfoot,.stellarRoute .walkfoot button,.stellarRoute .walktext a {font-size:11px}
+  .stellarRoute .p-banner {margin:22px -12px}
+  .stellarRoute .p-node text {font-size:26px}
+  .stellarRoute .p-wire {stroke-width:3.8}
+  .stellarMesh .meshinfo {padding:10px 17px 20px}
+  .stellarMesh .meshinfo .actions {gap:10px}
+  .stellarMesh .meshinfo a.btn {padding-inline:10px;font-size:11px}
+  .stellarMesh .meshinfo a.textlink {font-size:11px}
+  .stellarMesh .meshmets div {font-size:10px}
+  .stellarMesh .meshmets strong {font-size:23px}
+}
+@media(max-width:380px) {
+  .stellarRoute .maplegend svg {display:none}
+  .stellarRoute .maplegend span {font-size:9px}
+  .stellarRoute .phasebuttons button {font-size:10px}
+  .stellarMesh .meshinfo h2 {font-size:25px}
+  .stellarMesh .meshmets div + div {padding-left:8px}
+  .stellarMesh .meshmets strong {font-size:20px}
+  .stellarMesh .meshinfo .actions {align-items:stretch}
+  .stellarMesh .meshinfo a {width:100%;justify-content:center}
+}
+@media(prefers-reduced-motion:reduce) {
+  html:not([data-motion="on"]) :is(.stellarMesh,.stellarRoute) * { animation:none!important;transition:none!important }
+}

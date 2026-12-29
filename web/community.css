@@ -1,0 +1,188 @@
+.community-page {
+  --cm-edge: #3a3754;
+  --cm-rose: #ff98cb;
+}
+.community-page .cm-bar,
+.community-page .cm-bar > div,
+.community-page .cm-actions,
+.community-page .cm-meta,
+.community-page .cm-alias,
+.community-page .cm-alias > div,
+.community-page h2,
+.community-page summary,
+.community-page .cm-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.community-page .cm-bar,
+.community-page .cm-meta,
+.community-page .cm-alias {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.community-page .cm-bar,
+.community-page .cm-alias,
+.community-page small,
+.community-page .cm-note,
+.community-page .cm-ticket .cm-context,
+.community-page .cm-history li {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--quiet);
+}
+.community-page .cm-bar {
+  margin: 0 2px 15px;
+}
+.community-page .cm-bar > div:first-child svg,
+.community-page h2 svg,
+.community-page .cm-alias svg {
+  color: var(--green);
+}
+.community-page .cm-bar button {
+  color: var(--fg);
+  background: #211f37;
+  padding: 8px 12px;
+  gap: 7px;
+  border-radius: 9px;
+  border: 1px solid var(--cm-edge);
+}
+.community-page .cm-bar button:hover,
+.community-page summary:hover {
+  color: var(--green);
+}
+.community-page #community-tabs {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.community-page #community-tabs button {
+  --tone: var(--green);
+  min-width: 0;
+  border-radius: 14px;
+  padding: 17px clamp(12px,1.35vw,22px);
+  gap: 10px;
+  background: linear-gradient(112deg,#211f37,#131426);
+  border: 1px solid var(--cm-edge);
+  color: var(--quiet);
+}
+.community-page #community-tabs button:nth-child(2) { --tone: var(--cm-rose); }
+.community-page #community-tabs button:nth-child(3) { --tone: var(--volt); }
+.community-page #community-tabs button:nth-child(4) { --tone: var(--accent); }
+.community-page #community-tabs button[aria-pressed=true],
+.community-page #community-tabs button:hover {
+  color: white;
+  border-color: color-mix(in srgb,var(--tone) 75%,transparent);
+  background: radial-gradient(ellipse at top left,color-mix(in srgb,var(--tone) 14%,transparent),transparent 88%),#18182c;
+}
+.community-page #community-tabs svg,
+.community-page #community-tabs b { color: var(--tone); }
+.community-page #community-tabs b {
+  margin-left: auto;
+  font-size: clamp(20px,2.1vw,32px);
+  line-height: 1.2;
+  letter-spacing: -.04em;
+}
+.community-page .cm-grid,
+.community-page .cm-pair {
+  display: grid;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  gap: 18px;
+  align-items: start;
+}
+.community-page .cm-pair {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 12px;
+}
+.community-page .cm-actions { flex-wrap: wrap; }
+.community-page .cm-grid > .panel:empty { display: none; }
+.community-page form { margin-top: 20px; gap: 14px; }
+.community-page .cm-pair label { min-width: 0; }
+.community-page #community-list { margin-top: 20px; }
+.community-page .cm-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  align-content: center;
+  padding: 25px 16px;
+  border: 1px dashed #524970;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 20%,#45358258,transparent 66%),
+    radial-gradient(#a08de616 .9px,transparent 1px) center/16px 16px,#131325;
+  min-height: 230px;
+  gap: 10px;
+}
+.community-page .cm-empty > span {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  color: var(--accent);
+  background: #302651;
+  border: 1px solid #685694;
+  box-shadow: 0 0 0 6px #b698ff09;
+  margin-bottom: 7px;
+}
+.community-page .cm-empty p { max-width: 36ch; font-size: 12px; }
+.community-page .cm-alias { border-top: 1px solid var(--cm-edge); padding: 15px 0; }
+.community-page .cm-alias b { color: var(--fg); font-size: 14px; }
+.community-page .cm-ticket {
+  display: grid;
+  gap: 13px;
+  grid-template-columns: minmax(0,1fr);
+  margin-bottom: 14px;
+  background: #121326;
+  border: 1px solid var(--cm-edge);
+  border-radius: 13px;
+  padding: clamp(15px,1.45vw,23px);
+}
+.community-page .cm-ticket p { white-space: pre-wrap; }
+.community-page .cm-ticket > .btn { justify-self: start; }
+.community-page .cm-meta span,
+.community-page .cm-level {
+  font-weight: 500;
+  color: var(--green);
+  background: #20403f;
+  font-size: 11px;
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.community-page .cm-level { margin-right: 7px; }
+.community-page .cm-medium { background: #40351f; color: #ffce82; }
+.community-page .cm-high,
+.community-page .cm-critical { background: #502441; color: #ffa6ce; }
+.community-page .cm-context p { margin-top: 10px; }
+.community-page summary {
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--accent);
+  border-top: 1px solid var(--cm-edge);
+  padding-top: 12px;
+}
+.community-page summary::-webkit-details-marker { display: none; }
+.community-page .cm-review summary svg:last-child { margin-left: auto; }
+.community-page .cm-review[open] summary svg:last-child { transform: rotate(180deg); }
+.community-page .cm-history ol { padding-left: 20px; }
+.community-page .cm-history li { margin-bottom: 10px; }
+.community-page .cm-note { margin-top: 22px; align-items: start; }
+.community-page svg { flex-shrink: 0; }
+.community-page button:disabled { opacity: .5; cursor: default; }
+.community-page button:focus-visible,
+.community-page summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (max-width: 900px) {
+  .community-page #community-tabs { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+  .community-page .cm-grid { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 550px) {
+  .community-page #community-tabs button { font-size: 12px; padding: 14px 10px; gap: 7px; }
+  .community-page #community-tabs svg { width: 16px; }
+  .community-page .cm-pair { grid-template-columns: minmax(0,1fr); }
+  .community-page .cm-bar > div { flex-wrap: wrap; }
+  .community-page .cm-grid button { min-height: 44px; }
+  .community-page .cm-bar button { padding: 10px 13px; }
+}
+@media (max-width: 365px) {
+  .community-page #community-tabs svg { display: none; }
+}

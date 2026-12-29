@@ -1,0 +1,20 @@
+# Preserve the exact bytes in the signed source release.
+* -text
+# Standalone bundle produced by miners/build.mjs, including the embedded PNG and fonts.
+miners/phone.html linguist-generated=true
+
+# TypeScript outputs verified by npm run check:typescript.
+web/*.js linguist-generated=true
+client/*.js linguist-generated=true
+sdk/connect.mjs linguist-generated=true
+sdk/index.mjs linguist-generated=true
+sdk/light10.mjs linguist-generated=true
+sdk/exchange.mjs linguist-generated=true
+sdk/proofs.mjs linguist-generated=true
+wallets/app.js linguist-generated=true
+miners/phone.js linguist-generated=true
+miners/proof.js linguist-generated=true
+pool/dashboard.js linguist-generated=true
+# Prebuilt dependency and client bundles.
+services/websocket.cjs linguist-generated=true
+wallets/extension/ui/wallet.js linguist-generated=true

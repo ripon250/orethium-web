@@ -1,0 +1,43 @@
+.velocity,.v-live,.v-new,.v-panels,.v-chart,.v-legend>div {display:grid;align-items:center;gap:16px}
+.velocity,.v-live,.v-new{border:1px solid #564a75;border-radius:18px}
+.velocity{background:radial-gradient(ellipse at 78% 100%,#38345955,transparent 70%),radial-gradient(ellipse at 95% 25%,#24484b33,transparent 40%),linear-gradient(125deg,#211e38,#121225);grid-template-columns:1.15fr 1fr;position:relative;isolation:isolate;padding:clamp(18px,3.2vw,48px);margin:18px 0 10px;overflow:hidden}
+.velocity:before{content:'';position:absolute;inset:0;background-image:linear-gradient(#a399ff16 1px,transparent 1px),linear-gradient(90deg,#a399ff16 1px,transparent 1px);background-size:34px 34px;mask-image:linear-gradient(105deg,transparent 30%,black);z-index:-1}
+.v-intro .eyebrow {color:#6eeddb;display:flex;gap:10px;flex-wrap:nowrap;line-height:1.5}
+.velocity .v-intro h2{font-size:clamp(43px,5.25vw,72px);letter-spacing:-.032em;line-height:1;margin:16px 0 6px;color:#f9fbff;font-weight:500;font-variant-numeric:tabular-nums}
+.velocity h2 span{font-size:.4em;letter-spacing:-.045em;color:#ddff53}
+.v-intro strong{font-size:clamp(15px,1.6vw,20px);letter-spacing:.01em}
+.v-intro p,.v-new span,.v-live span,.v-scope{color:#c5c6df;font-size:14px;line-height:1.55}
+.v-intro p{max-width:55ch;margin:12px 0 19px}
+.v-chart{grid-template-columns:minmax(180px,1fr) minmax(159px,.8fr);gap:12px}
+.v-ring{position:relative;text-align:center}
+.v-ring svg{width:100%;height:auto;display:block;overflow:visible;filter:drop-shadow(0 4px 12px #33ffda13)}
+.v-ring>div{position:absolute;inset:0;display:grid;justify-items:center;align-content:center}
+.v-ring b{font-size:clamp(20px,2.3vw,31px);letter-spacing:-.032em;color:#66f0dc}
+.v-ring small{color:#d0c9ee;font-size:12px}
+.v-legend>div{grid-template-columns:auto 1fr;gap:3px 9px;padding:12px 0;border-bottom:1px solid #9489bb44;color:#c7c4e5;font-size:13px}
+.v-legend>div:last-child{border:0}
+.v-legend b{font-size:20px;color:#f3f3ff;grid-column:2}
+.v-legend i{height:9px;width:9px;border-radius:50%;background:#ddff53}
+.v-legend div:nth-child(2) i{background:#5defd9}
+.v-legend div:last-child i{background:#ba9cf9}
+.v-live,.v-new{grid-template-columns:auto auto 1fr;padding:13px 22px;background:#17172a;color:#79f1de;font-size:14px;margin:10px 0 16px;gap:12px}
+.v-live span{text-align:right}
+.v-new{background:#232838;border-color:#536576;grid-template-columns:auto 1fr auto}
+.v-new.measuring b{color:#ddff53}
+.v-panels{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.v-panels>.panel{min-width:0;margin:0}
+.v-panels .hint{line-height:1.5}
+.v-scope{margin:20px 0 36px}
+.v-archive{margin:18px 0 14px}
+@media(prefers-reduced-motion:no-preference){.v-ring .sweep{animation:spinup 1s ease-out both}@keyframes spinup{from{stroke-dasharray:0 360}}}
+@media(max-width:1050px){.v-chart{grid-template-columns:1fr}.v-ring{width:min(100%,225px);margin:auto}.v-legend{display:flex;gap:12px;justify-content:space-around;flex-wrap:wrap}.v-legend>div{border:0;font-size:12px;padding:0;gap:4px}.v-legend b{font-size:15px}.v-panels{grid-template-columns:1fr 1fr}.v-panels .panel:last-child{grid-column:1/-1}}
+@media(max-width:760px){.velocity,.v-panels,.v-new{grid-template-columns:minmax(0,1fr)}.v-chart{grid-template-columns:minmax(0,1fr) minmax(115px,.8fr)}.v-legend{display:grid;gap:12px}.v-live{grid-template-columns:auto 1fr;gap:5px 10px}.v-live span{grid-column:1/-1;text-align:left}.v-intro .actions{gap:16px}.v-ring b{font-size:clamp(18px,5vw,31px)}.v-ring small{font-size:10px}.v-new{justify-items:start}.v-live,.v-new{padding:14px}.v-panels .panel{padding:18px}}
+@media(max-width:370px){.v-chart{grid-template-columns:1fr}.v-legend{display:flex;justify-content:space-between}.v-ring{width:185px}.v-ring b{font-size:29px}}
+
+.v-long.panel{margin:18px 0 32px;background:linear-gradient(125deg,#201f37,#16182b)}
+.v-longtitle,.v-trial{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.v-long .hint{margin:12px 0 16px;line-height:1.55}
+.v-trial{display:grid;grid-template-columns:1fr 1fr 1.2fr 1fr 1.35fr;border-top:1px solid #393753;padding:13px 0;font-size:14px;color:#ccc8e4}
+.v-trial b{font-size:20px;color:#72eddd}
+@media(max-width:800px){.v-trial{grid-template-columns:1fr 1fr;font-size:13px}.v-trial b{grid-column:1/-1}}
+@media(max-width:400px){.v-trial{grid-template-columns:minmax(0,1fr);gap:7px}}

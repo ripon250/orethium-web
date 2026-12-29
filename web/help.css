@@ -1,0 +1,271 @@
+/* Shared quick guide. Native details/summary keeps keyboard and screen reader behavior. */
+.fieldnotes.oth-help,
+.related.oth-next-guide {
+  --oh-gold: #ffda90;
+  --oh-edge: #373c60;
+  --oh-pad: clamp(22px, 2.8vw, 40px);
+  --oh-round: 20px;
+  border: 1px solid var(--oh-edge);
+  background-color: #0e1429;
+}
+.fieldnotes.oth-help {
+  display: grid;
+  grid-template-columns: minmax(0, 0.83fr) minmax(0, 1.33fr);
+  align-items: center;
+  gap: clamp(26px, 4.3vw, 76px);
+  padding: 32px var(--oh-pad) 23px;
+  border-radius: var(--oh-round) var(--oh-round) 0 0;
+  border-bottom: 0;
+  margin-top: 24px;
+  background-image:
+    radial-gradient(ellipse 43% 76% at 18% 85%, #43358155, transparent),
+    radial-gradient(ellipse 45% 140% at 0% 0%, #42305c5c, transparent),
+    linear-gradient(112deg, #121b34 0%, #11162d 46%, #0e1427 80%);
+}
+.oth-help .oth-intro {
+  min-width: 0;
+}
+.oth-help .oth-intro > .kicker {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  letter-spacing: .13em;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--oh-gold);
+}
+.oth-help .oth-intro > .kicker svg {
+  width: 18px;
+  height: 18px;
+  color: inherit;
+}
+.oth-help .oth-intro > .kicker::after {
+  content: '';
+  flex: 0 1 72px;
+  height: 1px;
+  margin-left: 4px;
+  background: linear-gradient(90deg, #e7bd71ad, transparent);
+}
+.oth-help .oth-intro > h2 {
+  font-size: clamp(20px, 1.76vw, 26px);
+  line-height: 1.13;
+  color: #fffbf6;
+  letter-spacing: -.037em;
+  margin: 14px 0 11px;
+}
+.oth-help .oth-intro > p,
+.oth-help .faq details > p {
+  color: #cbd7ee;
+  font-size: clamp(13px, .99vw, 14px);
+  line-height: 1.68;
+  font-weight: 400;
+  letter-spacing: .004em;
+  text-wrap: pretty;
+}
+.oth-help .oth-guide-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 190px;
+  margin: 13px auto 0;
+  pointer-events: none;
+}
+.fieldnotes.oth-help .faq {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  min-width: 0;
+}
+.oth-help .faq details {
+  --oh-accent: #73ebd6;
+  --oh-tint: #74ebd612;
+  --oh-row: clamp(16px, 1.6vw, 23px);
+  --oh-gap: clamp(13px, 1.5vw, 21px);
+  --oh-num: 36px;
+  border-radius: 14px;
+  border: 1px solid #343d60;
+  background: linear-gradient(108deg, #1b2545 0%, #151d38 47%, #141b32);
+  box-shadow: inset 0 1px #ffffff05, 0 4px 12px #06081b20;
+  transition: background-color .22s, border-color .22s, box-shadow .22s;
+}
+.oth-help .faq details:nth-child(3n + 2) {
+  --oh-accent: #cbb0ff;
+  --oh-tint: #b090ff17;
+}
+.oth-help .faq details:nth-child(3n) {
+  --oh-accent: var(--oh-gold);
+  --oh-tint: #ffce7712;
+}
+.oth-help .faq details:is(:hover, [open]) {
+  border-color: var(--oh-accent);
+  border-color: color-mix(in srgb, var(--oh-accent) 44%, #343d60);
+  box-shadow: inset 0 0 26px var(--oh-tint);
+}
+.fieldnotes.oth-help .faq summary {
+  display: grid;
+  grid-template-columns: var(--oh-num) minmax(0, 1fr) 30px;
+  gap: var(--oh-gap);
+  align-items: center;
+  padding: 16px var(--oh-row);
+  min-height: clamp(72px, 6.1vw, 88px);
+  color: #f6f7ff;
+  font-size: clamp(14px, 1.09vw, 16px);
+  font-weight: 500;
+  letter-spacing: -.012em;
+  line-height: 1.45;
+  border-radius: 13px;
+  cursor: pointer;
+  transition: color .22s;
+}
+.oth-help .faq summary::-webkit-details-marker { display: none; }
+.oth-help .faq summary:focus-visible, .oth-next-guide a:focus-visible {
+  outline: 2px solid var(--oh-gold);
+  outline-offset: 2px;
+}
+.oth-help .faq summary:focus-visible { outline-offset: -5px; }
+.oth-help .faq summary, .oth-next-guide a { scroll-margin-block: 108px 84px; }
+.fieldnotes.oth-help .faq details:is(:hover, [open]) summary {
+  color: var(--oh-accent);
+}
+.oth-help .oth-ordinal {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  line-height: 1;
+  color: var(--oh-accent);
+  background: var(--oh-tint);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: .005em;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oh-accent) 24%, transparent);
+  border-radius: 10px;
+}
+.oth-help .oth-expand {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  background: #0a112480;
+  border: 1px solid #3e4868;
+  color: #d5e3ff;
+  border-radius: 50%;
+  transition: background-color .2s, color .2s, border-color .2s;
+}
+.oth-help .faq summary .oth-expand svg { color: inherit; }
+.oth-help details:is(:hover, [open]) .oth-expand {
+  color: var(--oh-accent);
+  background: var(--oh-tint);
+  border-color: currentColor;
+}
+.oth-help .faq details > p {
+  max-width: none;
+  padding: 0 calc(var(--oh-row) + 5px) var(--oh-row) calc(var(--oh-row) + var(--oh-num) + var(--oh-gap));
+}
+.related.oth-next-guide {
+  display: grid;
+  grid-template-columns: 20px auto minmax(0, 1fr);
+  padding: 12px var(--oh-pad);
+  margin-top: 0;
+  border-radius: 0 0 var(--oh-round) var(--oh-round);
+  gap: 12px;
+  color: var(--oh-gold);
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: .085em;
+  background-image: linear-gradient(100deg, #191e39, #111933 60%, #17243c);
+}
+.related.oth-next-guide > svg { color: inherit; }
+.related.oth-next-guide a.textlink {
+  justify-self: end;
+  display: inline-flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  gap: 12px;
+  padding: 7px 0;
+  line-height: 1.38;
+  color: #80f2da;
+  letter-spacing: .015em;
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: 5px;
+}
+.oth-next-guide a.textlink svg { color: inherit; flex-shrink: 0; }
+.related.oth-next-guide a:hover { color: #cdfff4; text-decoration: underline; text-underline-offset: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .oth-guide-gem { animation: oth-levitate 5s ease-in-out infinite; }
+  .oth-shimmer { animation: oth-starlight 3.7s ease infinite alternate; }
+  @supports selector(details::details-content) and (interpolate-size: allow-keywords) {
+    html:not([data-motion='off']) .oth-help details::details-content {
+      interpolate-size: allow-keywords;
+      block-size: 0;
+      overflow: clip;
+      transition: block-size .25s ease, content-visibility .25s allow-discrete;
+    }
+    html:not([data-motion='off']) .oth-help details[open]::details-content { block-size: auto; }
+  }
+}
+@keyframes oth-levitate {
+  0%, 100% { transform: translateY(1px); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes oth-starlight {
+  from { opacity: .4; }
+  to { opacity: 1; }
+}
+@media (max-width: 900px) {
+  .fieldnotes.oth-help {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding-block: 24px;
+  }
+  .oth-help .oth-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    column-gap: 16px;
+  }
+  .oth-help .oth-guide-art {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-self: center;
+    margin: 0;
+  }
+}
+@media (max-width: 660px) {
+  .fieldnotes.oth-help,
+  .related.oth-next-guide {
+    --oh-pad: clamp(14px, 4vw, 22px);
+    --oh-round: 15px;
+  }
+  .fieldnotes.oth-help { gap: 10px; padding-block: 21px 16px; margin-top: 16px; }
+  .oth-help .oth-intro { display: block; }
+  .oth-help .oth-intro > .kicker { font-size: 11px; }
+  .oth-help .oth-intro > h2 { margin-block: 10px; font-size: 23px; }
+  .oth-help .oth-intro > p, .oth-help .faq details > p { font-size: 13px; line-height: 1.63; }
+  .oth-help .oth-guide-art { margin: 9px auto 0; max-width: 360px; }
+  .fieldnotes.oth-help .faq { gap: 9px; }
+  .oth-help .faq details { --oh-num: 29px; --oh-gap: 10px; --oh-row: 12px; border-radius: 12px; }
+  .fieldnotes.oth-help .faq summary {
+    grid-template-columns: var(--oh-num) minmax(0, 1fr) 24px;
+    padding-block: 14px;
+    min-height: 64px;
+    font-size: 13px;
+  }
+  .oth-help .oth-ordinal { font-size: 13px; border-radius: 8px; }
+  .oth-help .oth-expand { width: 24px; height: 24px; }
+  .oth-help .faq details > p { padding: 0 var(--oh-row) 15px; }
+  .related.oth-next-guide {
+    grid-template-columns: 18px minmax(0, 1fr);
+    gap: 3px 9px;
+    padding-block: 17px 10px;
+    font-size: 11px;
+  }
+  .related.oth-next-guide > a.textlink {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    margin-left: 0;
+  }
+}
