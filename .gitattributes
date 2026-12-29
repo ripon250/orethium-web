@@ -260,3 +260,4 @@ wallets/smoke.mjs linguist-generated=true
 network/tests/disagreement.mjs linguist-generated=true
 network/tests/owner.mjs linguist-generated=true
 network/tests/transition.mjs linguist-generated=true
+tools/fixture.mjs linguist-generated=true

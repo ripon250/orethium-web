@@ -21,7 +21,7 @@ const symbol=({id,group}: {id:string;group:string})=>group==='Verification'?'shi
 export function downloadsPage({head,icon,a}: M.UI<'head'|'icon'|'a'>){
   return head('Distribution','Downloads','',a('/developers','Developer guides','book-open','btn compact'))+
     `<div class="downloads11">
-      <section class="dl-intro"><div><small><i></i> Local release &nbsp; / &nbsp; v0.11.0 · Build 21</small>
+      <section class="dl-intro"><div><small><i></i> Local release &nbsp; / &nbsp; v0.11.0 · Build 22</small>
       <h2>Orethium <span>for your device</span></h2><p>Use test accounts only. Windows builds are unsigned. Android apps are debug builds. iOS downloads contain source projects.</p>
       <div class="dl-extra"><a href="/wallet" class="btn compact">${icon('wallet',16)}Web wallet</a><a href="/mining" class="btn compact">${icon('cpu',16)}Web miner</a><a href="/network?net=testnet" class="btn compact">${icon('network',16)}Testnet</a><a href="/developers/node-roles" class="btn compact">${icon('server',16)}Node tools</a></div></div>${artwork}</section>
       <div id="build-shelf" aria-live="polite"><p class="hint">Checking the signed build list…</p></div>
