@@ -1,4 +1,4 @@
-# TypeScript development · Build 20
+# TypeScript development · Build 21
 
 Use Node.js 24.21 or later from the full source checkout. The browser and SDK keep their existing public JavaScript paths. Edit the TypeScript source, then rebuild and check the paired output.
 
@@ -11,6 +11,7 @@ Use Node.js 24.21 or later from the full source checkout. The browser and SDK ke
 | `typescript/wallets/app.ts` | `wallets/app.js` | 1 |
 | `typescript/miners/*.ts` | `miners/*.js` | 2 |
 | `typescript/pool/dashboard.ts` | `pool/dashboard.js` | 1 |
+| `tooling/**/*.mts` | Compatibility `.mjs` files for commands, tests and build tools | 154 |
 
 ## Edit and verify
 
@@ -22,7 +23,7 @@ npm run typecheck
 node --test --test-concurrency=1 sdk/light10.test.mjs miners/proof.test.mjs test/portable.test.mjs
 ```
 
-The first check compares all 144 runtime files without changing them. After editing a source file, run the build before the comparison. The build regenerates outputs in place, so preserve desired changes made directly in a generated file by moving them into its source first. Include the source and generated output in the same review.
+The first check compares 144 application modules and 154 tooling outputs without changing them. After editing a source file, run the build before the comparison. The build regenerates outputs in place, so preserve desired changes made directly in a generated file by moving them into its source first. Include the source and generated output in the same review.
 
 The generator uses Node's type erasure to preserve the existing runtime syntax, markup, comments and line endings. It removes padding introduced by erasure and compares the resulting program with the TypeScript compiler's JavaScript output before writing. Run `npm run check:backend` to check the backend alone or `npm run build:backend` to update its outputs. The Node runtime can print an experimental API warning. An error or a nonzero exit code requires investigation. The build accepts only erasable syntax. Keep runtime imports relative to the emitted module with their `.js` or `.mjs` extensions.
 
@@ -38,8 +39,17 @@ The full application backend uses strict mode and noEmitOnError. Both backend pr
 
 - `typescript/sdk/tsconfig.json` applies strict checking to the five SDK implementations and the existing `sdk/native.ts` reader. The SDK imports the public types from `sdk/index.d.mts` and `sdk/exchange.d.mts`. Validate API declarations and implementation changes together.
 - `typescript/strict.json` applies strict checking to browser key handling, envelope parsing, mining proof classification, signing, private statements, attachments, fee calculation and selected other modules. It also checks shared modules imported by these sources.
-- `typescript/tsconfig.json` checks the full browser and device set. Build 20 enables strict mode across this project, including its views and platform callbacks. Build tools and integration tests still include JavaScript with a separate compatibility check.
+- `typescript/tsconfig.json` checks the full browser and device set. Build 21 enables strict mode across this project, including its views and platform callbacks. Build drivers and integration fixtures have a separate project described below.
 - `npm run typecheck` runs the project checks and verifies that the checked-in outputs match the source. Type checks do not authenticate data. Runtime signature, network, nonce, receipt and input validation remain mandatory.
+
+## Test and tooling sources
+
+The 154 outputs include test fixtures, network drills, Rust interoperability checks, platform packaging scripts and release tooling. For an existing command like `node tools/native-rate.mjs`, edit `tooling/tools/native-rate.mts`. For `ledger/batch.test.mjs`, edit `tooling/ledger/batch.case.mts`. The top-level `test/` directory maps to `tooling/cases/`. These names keep Node from discovering tests twice. Run tests at their regular `.mjs` paths so fixture URLs resolve as packaged.
+
+- Run `npm run build:tooling` to regenerate the listed outputs. Run `node tools/tooling.mts` to compare them without writing. Both commands run the compiler before checking erasure.
+- `tooling/tsconfig.json` checks every tooling module, including negative tests that deliberately use invalid inputs. This project allows implicit parameter types and nullable fixtures.
+- `tooling/strict.json` additionally checks 37 modules in strict mode, including the release checks, native benchmark and source review code. The four TypeScript build drivers are checked in strict mode too. `tools/typecheck.mjs` and `tools/typescript.mjs` remain small CLI entry points.
+- When adding a generated tool, include the path in `tools/tooling.mts`, add the corresponding source, update the release inventory and check the output before marking it generated. Keep release pins and dependency bundles separate.
 
 ## Use the SDK
 
