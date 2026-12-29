@@ -1,0 +1,35 @@
+name: Publish verified Build 18 component
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/component.yml']
+permissions:
+  contents: read
+jobs:
+  import:
+    if: github.actor == 'ripon250' && github.repository == 'ripon250/orethium-web'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Select public source and check the complete component tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -z "$(git ls-files | grep -vxE 'README[.]md|[.]github/workflows/component[.]yml' || true)"
+          git fetch --no-tags --depth=1 https://github.com/ripon250/orethium.git refs/heads/main
+          expected=250e1528e5f7be91443e487e95d0318d866f2df7
+          test "$(git rev-parse 'FETCH_HEAD^{tree}')" = "$expected"
+          git show "$expected:release-tools/components.py" > "$RUNNER_TEMP/component.py"
+          echo "20da99bd7843b0e070690cfcea429ad1542dc3112fcc697b1a358706da496bd5  $RUNNER_TEMP/component.py" | sha256sum --check
+          python3 -I "$RUNNER_TEMP/component.py" export web "$RUNNER_TEMP/component" --tree "$expected"
+          cp -R "$RUNNER_TEMP/component/." .
+          git add -f .
+          check="$RUNNER_TEMP/component-index"
+          GIT_INDEX_FILE="$check" git read-tree "$(git write-tree)"
+          GIT_INDEX_FILE="$check" git update-index --force-remove .github/workflows/component.yml
+          test "$(GIT_INDEX_FILE="$check" git write-tree)" = dd9c66e64f99cc1007cabaae364d733163635675
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Publish Build 18 source from verified Orethium tree'
+          git push origin HEAD:refs/heads/main
